@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Bottle BLE Test</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --fg:#1b1f24; --muted:#667085; --line:#e4e7ec; --accent:#1d6fe0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#101317; --card:#181c22; --fg:#e8eaed; --muted:#98a2b3; --line:#2a303a; --accent:#5b9cf5; } }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; display:grid; gap:12px; }
+  h1 { font-size:20px; margin:0 0 2px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  button { font:inherit; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  input { font:inherit; width:100px; padding:7px 9px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px; }
+  .stat small { display:block; color:var(--muted); font-size:12px; }
+  .stat b { font-size:22px; font-variant-numeric:tabular-nums; }
+  .muted { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); font-size:13px; }
+  td.neg { color:#d92d20; } td.pos { color:#039855; }
+  #log { max-height:130px; overflow:auto; font:12px ui-monospace, monospace; color:var(--muted); white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Smart Bottle BLE Test</h1>
+    <div class="muted">Needs Chrome or Edge (Web Bluetooth). On the bottle: hold DOWN to start advertising.</div>
+  </div>
+
+  <div class="card row">
+    <button class="primary" id="connect">Connect</button>
+    <button id="disconnect" disabled>Disconnect</button>
+    <span id="state" class="muted">Not connected</span>
+  </div>
+
+  <div class="card grid">
+    <div class="stat"><small>Level</small><b id="level">-</b></div>
+    <div class="stat"><small>Temperature</small><b id="temp">-</b></div>
+    <div class="stat"><small>Battery</small><b id="batt">-</b></div>
+    <div class="stat"><small>Today</small><b id="today">-</b></div>
+    <div class="stat"><small>Goal</small><b id="goal">-</b></div>
+    <div class="stat"><small>Clock</small><b id="clock">-</b></div>
+  </div>
+
+  <div class="card row">
+    <button id="setTime" disabled>Set time</button>
+    <button id="sync" disabled>Sync events</button>
+    <input id="goalIn" type="number" min="500" max="5000" step="100" value="2400" aria-label="Goal in ml">
+    <button id="setGoal" disabled>Set goal (ml)</button>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead><tr><th>#</th><th>Time</th><th>Change</th><th>Level</th><th>Temp</th><th></th></tr></thead>
+      <tbody id="events"></tbody>
+    </table>
+    <div class="muted" id="empty">No events yet. On the bottle press UP (drink) or DOWN (refill) on Home, then Sync events.</div>
+  </div>
+
+  <div class="card"><div id="log"></div></div>
+</main>
+
+<script>
+const SVC  = 'b07e1000-5a1c-4d6e-9a53-0b0771e00001';
+const CH_S = 'b07e1000-5a1c-4d6e-9a53-0b0771e00002';
+const CH_E = 'b07e1000-5a1c-4d6e-9a53-0b0771e00003';
+const CH_C = 'b07e1000-5a1c-4d6e-9a53-0b0771e00004';
+
+const $ = id => document.getElementById(id);
+let device, ctl, stat, evt, lastSeq = null, count = 0;
+
+const log = m => { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; };
+const setUi = on => ['disconnect','setTime','sync','setGoal'].forEach(i => $(i).disabled = !on);
+
+function onStatus(dv) {
+  if (dv.byteLength < 10) { log('status packet too short (' + dv.byteLength + ' bytes)'); return; }
+  $('level').textContent = dv.getUint16(0, true) + ' ml';
+  $('temp').textContent  = (dv.getInt16(2, true) / 100).toFixed(1) + ' °C';
+  $('batt').textContent  = dv.getUint8(4) + ' %';
+  $('today').textContent = dv.getUint16(5, true) + ' ml';
+  $('goal').textContent  = dv.getUint16(7, true) + ' ml';
+  $('clock').textContent = (dv.getUint8(9) & 1) ? ((dv.getUint8(9) & 2) ? 'resync due' : 'synced') : 'not set';
+}
+
+function onEvent(dv) {
+  if (dv.byteLength === 1) {                       // end-of-sync marker
+    log('sync finished, ' + count + ' events');
+    if (lastSeq !== null) {                         // acknowledge so the bottle can free them
+      ctl.writeValue(Uint8Array.of(0x02, lastSeq)).then(() => log('acknowledged up to seq ' + lastSeq));
+    }
+    return;
+  }
+  const ts = dv.getUint32(0, true), level = dv.getUint16(4, true), delta = dv.getInt16(6, true);
+  const temp = dv.getInt16(8, true) / 100, flags = dv.getUint8(10), seq = dv.getUint8(11);
+  lastSeq = seq; count++;
+  const when = (flags & 0x80) ? ts + ' s since boot' : new Date(ts * 1000).toLocaleString();
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${seq}</td><td>${when}</td><td class="${delta < 0 ? 'neg' : 'pos'}">${delta > 0 ? '+' : ''}${delta} ml</td><td>${level} ml</td><td>${temp.toFixed(1)} °C</td><td>${(flags & 1) ? 'refill' : 'drink'}</td>`;
+  $('events').prepend(tr);
+  $('empty').style.display = 'none';
+}
+
+$('connect').onclick = async () => {
+  try {
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
+    device.addEventListener('gattserverdisconnected', () => { $('state').textContent = 'Disconnected'; setUi(false); log('disconnected'); });
+    $('state').textContent = 'Connecting to ' + device.name + '…';
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SVC);
+    stat = await svc.getCharacteristic(CH_S);
+    evt  = await svc.getCharacteristic(CH_E);
+    ctl  = await svc.getCharacteristic(CH_C);
+    let n = 0;
+    stat.addEventListener('characteristicvaluechanged', e => { onStatus(e.target.value); if (++n === 1) log('first status notification received'); });
+    evt.addEventListener('characteristicvaluechanged',  e => onEvent(e.target.value));
+    await stat.startNotifications();
+    await evt.startNotifications();
+    $('state').textContent = 'Connected to ' + device.name;
+    setUi(true);
+    log('connected to ' + device.name);
+    await sendTime();                                // the bottle has no battery-backed clock: sync on every connect
+    try { onStatus(await stat.readValue()); } catch (e) { log('first read failed: ' + e.message); }
+  } catch (err) { $('state').textContent = 'Failed'; log('error: ' + err.message); }
+};
+
+$('disconnect').onclick = () => device && device.gatt.disconnect();
+
+async function sendTime() {                       // time + timezone (minutes east of UTC)
+  const t = Math.floor(Date.now() / 1000), tz = -new Date().getTimezoneOffset(), b = new Uint8Array(7);
+  const dv = new DataView(b.buffer);
+  b[0] = 0x01; dv.setUint32(1, t, true); dv.setInt16(5, tz, true);
+  await ctl.writeValue(b);
+  log('time set to ' + new Date(t * 1000).toLocaleString() + ' (UTC' + (tz >= 0 ? '+' : '') + (tz / 60) + ')');
+}
+$('setTime').onclick = sendTime;
+
+$('sync').onclick = async () => {
+  count = 0; lastSeq = null; $('events').innerHTML = ''; $('empty').style.display = '';
+  await ctl.writeValue(Uint8Array.of(0x03)); log('sync requested');
+};
+
+$('setGoal').onclick = async () => {
+  const g = parseInt($('goalIn').value, 10), b = new Uint8Array(3);
+  b[0] = 0x04; new DataView(b.buffer).setUint16(1, g, true);
+  await ctl.writeValue(b); log('goal set to ' + g + ' ml');
+};
+
+if (!navigator.bluetooth) { $('state').textContent = 'Web Bluetooth is not available in this browser'; $('connect').disabled = true; }
+</script>
+</body>
+</html>
