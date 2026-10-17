@@ -17,6 +17,10 @@
 // ---------- Pins ----------
 constexpr uint8_t PIN_UP = 10, PIN_DOWN = 11, PIN_OK = 12;
 constexpr uint8_t PIN_SDA = 9, PIN_SCL = 8;
+constexpr uint8_t PIN_BUZZER = 2;   // through an NPN transistor, see README
+constexpr uint8_t PIN_MOTOR = 13;   // vibration motor through an NPN transistor + flyback diode
+#define BUZZER_PASSIVE 1            // 1 = passive buzzer (driven with a tone), 0 = active buzzer (on/off)
+constexpr uint8_t BUZZER_LEDC_CH = 0;
 
 // ---------- Timing ----------
 constexpr uint16_t DEBOUNCE_MS = 30;
@@ -64,7 +68,7 @@ enum { B_UP = 0, B_DOWN = 1, B_OK = 2 };
 // ---------- Settings (stored in flash) ----------
 enum Cfg : uint8_t {
   CFG_GOAL, CFG_BOTTLE, CFG_UNITS, CFG_TIMEOUT, CFG_BRIGHT, CFG_REMIND, CFG_INTERVAL,
-  CFG_DIAM, CFG_EMPTY, CFG_FULL, CFG_COUNT
+  CFG_DIAM, CFG_EMPTY, CFG_FULL, CFG_SOUND, CFG_HAPTIC, CFG_COUNT
 };
 
 struct Setting { const char* key; const char* name; int32_t def, mn, mx, step; };
@@ -80,6 +84,8 @@ const Setting settings[CFG_COUNT] = {
   {"diam",     "Diameter",          70,   30,  120,   1},  // inner diameter, mm
   {"empty",    "Empty distance",   230,   50,  500,   1},  // sensor to bottom, mm
   {"full",     "Full distance",     45,   30,  400,   1},  // sensor to full-line water, mm
+  {"sound",    "Sound",              1,    0,    1,   1},
+  {"haptic",   "Haptics",            1,    0,    1,   1},
 };
 
 int32_t cfg[CFG_COUNT];
@@ -99,6 +105,75 @@ void saveCfg() {
 void applyCfg() {
   u8g2.setContrast(map(cfg[CFG_BRIGHT], 10, 100, 10, 255));
 }
+
+// ---------- Haptics and buzzer ----------
+// Non-blocking patterns: feedback(P_x) starts one, feedbackTick() advances it from loop().
+enum Pat : uint8_t { P_CLICK, P_OK, P_CONNECT, P_DISCONNECT, P_DRINK, P_REFILL, P_ERROR, P_REMIND, P_COUNT };
+
+struct Step { uint16_t freq; bool motor; uint16_t ms; };  // freq 0 = silent
+struct Pattern { const Step* steps; uint8_t n; };
+
+const Step stClick[]      = {{2400, true, 20}};
+const Step stOk[]         = {{1800, false, 60}, {0, false, 40}, {2400, true, 90}};
+const Step stConnect[]    = {{2000, false, 80}, {0, false, 60}, {2600, true, 130}};
+const Step stDisconnect[] = {{2600, false, 80}, {0, false, 60}, {1800, true, 130}};
+const Step stDrink[]      = {{2200, true, 70}};
+const Step stRefill[]     = {{1800, true, 60}, {0, false, 50}, {2200, true, 60}, {0, false, 50}, {2600, true, 90}};
+const Step stError[]      = {{400, true, 200}, {0, false, 80}, {400, true, 200}};
+const Step stRemind[]     = {{2000, true, 150}, {0, false, 100}, {2000, true, 150}, {0, false, 100}, {2000, true, 350}};
+
+#define PAT(a) {a, (uint8_t)(sizeof(a) / sizeof(Step))}
+const Pattern patterns[P_COUNT] = {PAT(stClick), PAT(stOk), PAT(stConnect), PAT(stDisconnect),
+                                   PAT(stDrink), PAT(stRefill), PAT(stError), PAT(stRemind)};
+
+const Pattern* curPat = nullptr;
+uint8_t curStep = 0;
+uint32_t stepEnd = 0;
+
+void outputStep(const Step& st) {
+  bool sound = cfg[CFG_SOUND] && st.freq;
+#if BUZZER_PASSIVE
+  ledcWriteTone(BUZZER_LEDC_CH, sound ? st.freq : 0);
+#else
+  digitalWrite(PIN_BUZZER, sound ? HIGH : LOW);
+#endif
+  digitalWrite(PIN_MOTOR, (cfg[CFG_HAPTIC] && st.motor) ? HIGH : LOW);
+}
+
+void feedbackInit() {
+  pinMode(PIN_MOTOR, OUTPUT);
+  digitalWrite(PIN_MOTOR, LOW);
+#if BUZZER_PASSIVE
+  ledcSetup(BUZZER_LEDC_CH, 2000, 8);
+  ledcAttachPin(PIN_BUZZER, BUZZER_LEDC_CH);
+  ledcWriteTone(BUZZER_LEDC_CH, 0);
+#else
+  pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, LOW);
+#endif
+}
+
+void feedback(Pat p) {
+  if (!cfg[CFG_SOUND] && !cfg[CFG_HAPTIC]) return;
+  curPat = &patterns[p];
+  curStep = 0;
+  outputStep(curPat->steps[0]);
+  stepEnd = millis() + curPat->steps[0].ms;
+}
+
+void feedbackTick(uint32_t now) {
+  if (!curPat || (int32_t)(now - stepEnd) < 0) return;
+  if (++curStep >= curPat->n) {
+    static const Step off = {0, false, 0};
+    outputStep(off);
+    curPat = nullptr;
+    return;
+  }
+  outputStep(curPat->steps[curStep]);
+  stepEnd = now + curPat->steps[curStep].ms;
+}
+
+uint32_t lastDrinkMs = 0, lastNudgeMs = 0;  // for drink reminders
 
 // ---------- Simulated bottle data ----------
 float levelMl = 650;
@@ -144,7 +219,9 @@ void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
     case CFG_UNITS:    snprintf(b, n, "%s", v ? "oz / F" : "ml / C"); break;
     case CFG_TIMEOUT:  snprintf(b, n, "%ld s", (long)v); break;
     case CFG_BRIGHT:   snprintf(b, n, "%ld%%", (long)v); break;
-    case CFG_REMIND:   snprintf(b, n, "%s", v ? "ON" : "OFF"); break;
+    case CFG_REMIND:
+    case CFG_SOUND:
+    case CFG_HAPTIC:   snprintf(b, n, "%s", v ? "ON" : "OFF"); break;
     case CFG_INTERVAL: snprintf(b, n, "%ld min", (long)v); break;
     case CFG_DIAM:
     case CFG_EMPTY:
@@ -155,8 +232,8 @@ void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
 
 // ---------- Menu model ----------
 enum Screen : uint8_t { S_HOME, S_MENU, S_TODAY, S_HISTORY, S_TEMP, S_EDIT, S_BT, S_CAL, S_ABOUT, S_CLOCK };
-enum Kind : uint8_t { K_SUBMENU, K_SCREEN, K_EDIT, K_TOGGLE };
-enum MenuId : uint8_t { M_MAIN, M_REMIND, M_SETTINGS };
+enum Kind : uint8_t { K_SUBMENU, K_SCREEN, K_EDIT, K_TOGGLE, K_ACTION };
+enum MenuId : uint8_t { M_MAIN, M_REMIND, M_SETTINGS, M_ALERTS };
 
 struct Item { const char* label; Kind kind; uint8_t arg; };
 struct Menu { const char* title; const Item* items; uint8_t count; };
@@ -167,6 +244,7 @@ const Item mainItems[] = {
   {"Temperature", K_SCREEN,  S_TEMP},
   {"Goal",        K_EDIT,    CFG_GOAL},
   {"Reminders",   K_SUBMENU, M_REMIND},
+  {"Alerts",      K_SUBMENU, M_ALERTS},
   {"Bluetooth",   K_SCREEN,  S_BT},
   {"Settings",    K_SUBMENU, M_SETTINGS},
   {"Clock",       K_SCREEN,  S_CLOCK},
@@ -184,11 +262,17 @@ const Item settingsItems[] = {
   {"Timeout",     K_EDIT,   CFG_TIMEOUT},
   {"Brightness",  K_EDIT,   CFG_BRIGHT},
 };
+const Item alertsItems[] = {
+  {"Sound (buzzer)", K_TOGGLE, CFG_SOUND},
+  {"Haptics",        K_TOGGLE, CFG_HAPTIC},
+  {"Test alert",     K_ACTION, P_REMIND},
+};
 
 const Menu menus[] = {
   {"Menu",      mainItems,     sizeof(mainItems) / sizeof(Item)},
   {"Reminders", remindItems,   sizeof(remindItems) / sizeof(Item)},
   {"Settings",  settingsItems, sizeof(settingsItems) / sizeof(Item)},
+  {"Alerts",    alertsItems,   sizeof(alertsItems) / sizeof(Item)},
 };
 
 // ---------- UI state ----------
@@ -451,13 +535,33 @@ void bleHandleCommand() {
   }
 }
 
+// Remind the user to drink: every N minutes since the last drink (or the last reminder),
+// only between 08:00 and 22:00 local time once the clock is known, and not once the goal is met.
+void reminderTick(uint32_t now) {
+  static uint32_t last = 0;
+  if (now - last < 1000) return;
+  last = now;
+  if (!cfg[CFG_REMIND] || todayMl >= cfg[CFG_GOAL]) return;
+  if (hasTime()) {
+    uint32_t hour = (localUnix() % 86400) / 3600;
+    if (hour < 8 || hour >= 22) return;
+  }
+  uint32_t since = now - max(lastDrinkMs, lastNudgeMs);
+  if (since < (uint32_t)cfg[CFG_INTERVAL] * 60000UL) return;
+  lastNudgeMs = now;
+  feedback(P_REMIND);
+  if (!displayOn) { u8g2.setPowerSave(0); displayOn = true; }  // wake the screen
+  lastActivity = now;
+  toast("Time to drink!");
+}
+
 // Call every loop iteration.
 void bleLoop(uint32_t now) {
   if (bleStateChanged) {
     bleStateChanged = false;
     Serial.printf("BLE %s\n", bleConnected ? "connected" : "disconnected");
-    if (bleConnected) { bleOn = true; bleUpdateStatus(false); toast("BLE connected"); }
-    else { bleOn = false; syncing = false; toast("BLE disconnected"); }
+    if (bleConnected) { bleOn = true; bleUpdateStatus(false); toast("BLE connected"); feedback(P_CONNECT); }
+    else { bleOn = false; syncing = false; toast("BLE disconnected"); feedback(P_DISCONNECT); }
     dirty = true;
   }
   if (cmdPending) { cmdPending = false; bleHandleCommand(); dirty = true; }
@@ -725,12 +829,14 @@ void render() {
 // ---------- Actions ----------
 void simulateDrink() {
   int sip = min<int>(250, (int)levelMl);
-  if (sip <= 0) { toast("Bottle empty"); return; }
+  if (sip <= 0) { toast("Bottle empty"); feedback(P_ERROR); return; }
   levelMl -= sip;
   todayMl += sip;
   lastDrinkMl = sip;
   history[6] = todayMl;
   addEvent(-sip, 0);
+  lastDrinkMs = millis();
+  feedback(P_DRINK);
   toast("Drink logged");
 }
 
@@ -738,6 +844,7 @@ void simulateRefill() {
   int added = (int)(cfg[CFG_BOTTLE] - levelMl);
   levelMl = cfg[CFG_BOTTLE];
   addEvent(added, 0x01);
+  feedback(P_REFILL);
   toast("Refilled");
 }
 
@@ -760,6 +867,9 @@ void activate(const Item& it) {
       cfg[it.arg] = cfg[it.arg] ? 0 : 1;
       saveCfg();
       applyCfg();
+      break;
+    case K_ACTION:
+      feedback((Pat)it.arg);
       break;
   }
 }
@@ -791,6 +901,7 @@ void onEdit(uint8_t b, Ev e) {
     applyCfg();
     screen = S_MENU;
     toast("Saved");
+    feedback(P_OK);
     return;
   } else if (e == EV_LONG && b == B_OK) {
     applyCfg();  // undo the brightness preview
@@ -834,7 +945,7 @@ void onCal(uint8_t b, Ev e) {
       break;
     case 2:
       calFull = readDistanceMm(true);
-      if (calFull < MIN_RANGE_MM) { toast("Too close to sensor"); break; }
+      if (calFull < MIN_RANGE_MM) { toast("Too close to sensor"); feedback(P_ERROR); break; }
       if (calEmpty - calFull < 20) { toast("Check readings"); calStep = 1; break; }
       calCapacity = volumeMl((float)calDiam, calEmpty, calFull);
       calStep = 3;
@@ -849,6 +960,7 @@ void onCal(uint8_t b, Ev e) {
       saveCfg();
       screen = S_MENU;
       toast("Calibration saved");
+      feedback(P_OK);
       break;
   }
 }
@@ -873,6 +985,7 @@ void setup() {
   Serial.begin(115200);
   for (auto& bt : buttons) pinMode(bt.pin, INPUT_PULLUP);
   loadCfg();
+  feedbackInit();
   u8g2.begin();
   u8g2.setBusClock(400000);
   applyCfg();
@@ -895,6 +1008,7 @@ void loop() {
       dirty = true;
       continue;
     }
+    feedback(P_CLICK);  // specific patterns started by handleEvent override this
     handleEvent(i, e);
     dirty = true;
   }
@@ -906,6 +1020,8 @@ void loop() {
 
   bleLoop(now);
   clockTick(now);
+  reminderTick(now);
+  feedbackTick(now);
 
   // display timeout
   if (displayOn && now - lastActivity > (uint32_t)cfg[CFG_TIMEOUT] * 1000UL) {

@@ -15,8 +15,8 @@
 #include <Wire.h>
 #include <U8g2lib.h>
 
-constexpr uint8_t PIN_SDA = 8;
-constexpr uint8_t PIN_SCL = 9;
+constexpr uint8_t PIN_SDA = 9;
+constexpr uint8_t PIN_SCL = 8;
 
 // Pick ONE display type (the constructors differ):
 #define OLED_128X32_SSD1306   1   // 0.91" 128x32

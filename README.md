@@ -105,6 +105,9 @@ The bottle is a **simple logger**. The phone stores the history and does the mat
 | 3.7 V LiPo, 2000 mAh | Power | Soldered to the B+/B- pads on the underside of the board |
 | Resistors and a capacitor | Pull-ups and battery divider | 4.7 kOhm, 10 kOhm, 2x 470 kOhm, 100 nF |
 | Magnet | In the lid | Mark the south-pole side |
+| Vibration motor (coin ERM or small cylinder, 3 V) | Haptic feedback | Draws about 60-100 mA while running, so it needs a transistor |
+| Buzzer, passive (or active) | Sound feedback | Passive = driven with a tone (default in the firmware). Active = plain on/off. A passive buzzer makes no sound on plain DC |
+| 2x small NPN transistors (2N2222, BC547 or S8050), 2x 1 kOhm, 1x 1N4148 or 1N5819 diode | Drivers for the motor and the buzzer | Optional: a logic-level N-MOSFET (AO3400, 2N7000) instead of each NPN |
 
 Optional parts: a P-MOSFET (AO3401 or similar) or a load switch to cut power to the OLED and VL53, a low-quiescent-current LDO (HT7333, XC6220 or MCP1700) if the board's regulator is poor, a reed switch as a zero-power alternative to the A3144, a fourth button as a dedicated Back button, and a slide switch on the battery for shipping.
 
@@ -126,13 +129,15 @@ Reference images: [docs/super-mini-board.png](docs/super-mini-board.png) and [do
 | Part | Part pin | ESP32-S3 Super Mini | Status |
 |---|---|---|---|
 | **OLED 128x32** | VCC, GND | 3V3, GND | in use |
-| | SDA, SCL | **GPIO8**, **GPIO9** | in use |
+| | SDA, SCL | **GPIO9**, **GPIO8** | in use |
 | **UP button** | to GND | **GPIO10** | in use |
 | **DOWN button** | to GND | **GPIO11** | in use |
 | **OK button** | to GND | **GPIO12** | in use |
+| **Buzzer** | driver transistor base (through 1 kOhm) | **GPIO2** | in use (driven with tones, `BUZZER_PASSIVE 1`) |
+| **Vibration motor** | driver transistor base (through 1 kOhm) | **GPIO13** | new (firmware ready, not wired yet) |
 | **VL53** | VIN, GND | 3V3, GND | planned |
-| | SDA, SCL | GPIO8, GPIO9 (shared with the OLED) | planned |
-| | XSHUT (if present) | **GPIO2** | planned |
+| | SDA, SCL | GPIO9, GPIO8 (shared with the OLED) | planned |
+| | XSHUT (if present) | **GPIO7** | planned |
 | **DS18B20** | red (VDD) | 3V3 | planned |
 | | black (GND) | GND | planned |
 | | yellow / white (DQ) | **GPIO4**, with a **4.7 kOhm** resistor to 3V3 | planned |
@@ -142,7 +147,36 @@ Reference images: [docs/super-mini-board.png](docs/super-mini-board.png) and [do
 | **Battery sense** | divider midpoint | **GPIO1** (ADC1) | planned |
 | **LiPo** | + and - | **B+** and **B-** pads on the underside | planned |
 
-The buttons were moved from GPIO5/3/7 to GPIO10/11/12 when they were soldered on the perfboard. The planned sensor pins above use the pins that were free (GPIO5, GPIO6, GPIO2, GPIO4, GPIO1). **Nothing on the planned list is wired yet**, so change them freely, and update the constants in the firmware to match.
+The buttons were moved from GPIO5/3/7 to GPIO10/11/12 when they were soldered on the perfboard. The planned sensor pins above use the pins that were free (GPIO5, GPIO6, GPIO7, GPIO4, GPIO1). **Nothing on the planned list is wired yet**, so change them freely, and update the constants in the firmware to match.
+
+### Haptics and buzzer wiring
+
+A motor or buzzer draws far more current than an ESP32 pin should supply (keep a pin under about 20 mA), so each one is switched by a small NPN transistor. The 3V3 pin can power both. They only run for short bursts.
+
+```
+                    3V3 ───────┬──────────────┐
+                               │              │
+                          vibration motor    (diode: 1N4148, cathode to 3V3,
+                               │              │   anode to the collector)
+                               ├──────────────┘
+GPIO13 ── 1 kOhm ── base   collector
+                         NPN (2N2222 / BC547 / S8050)
+                         emitter ── GND
+
+                    3V3 ───────┐
+                               │
+                            buzzer (+)
+                               │
+GPIO2 ── 1 kOhm ── base    collector
+                         NPN
+                         emitter ── GND
+```
+
+- The **diode across the motor** protects the transistor from the voltage spike when the motor stops. Do not leave it out. A buzzer does not need one.
+- Transistor pinout differs by part (2N2222 TO-92 flat side: E B C, BC547: C B E, S8050: E B C). Check your part's datasheet.
+- **Buzzer mode:** the firmware is set to `BUZZER_PASSIVE 1`, which plays tones through the ESP32's PWM. This sounded best on the buzzer in use (which may be an active type), because the alert patterns then differ in pitch and not only in rhythm. **Active buzzer:** set `BUZZER_PASSIVE` to 0 in `main.cpp`. To tell them apart, touch a battery or 3V3 across an active one and it beeps by itself. A passive one only clicks.
+- A very small buzzer (under about 10 mA) can be driven straight from GPIO2 through a 100 Ohm resistor for a quick test, but use the transistor on the final build.
+- Both are controlled from Menu > Alerts (Sound and Haptics on/off, plus a Test alert).
 
 ### Circuit sketch
 
@@ -151,9 +185,9 @@ The buttons were moved from GPIO5/3/7 to GPIO10/11/12 when they were soldered on
                                │          │          │            │
                             OLED VCC   VL53 VIN   DS18B20 red     4.7k
                                                                    │
-GPIO8 (SDA) ───────────────── OLED SDA ─ VL53 SDA                  │
-GPIO9 (SCL) ───────────────── OLED SCL ─ VL53 SCL                  │
-GPIO2 ─────────────────────── VL53 XSHUT                           │
+GPIO9 (SDA) ───────────────── OLED SDA ─ VL53 SDA                  │
+GPIO8 (SCL) ───────────────── OLED SCL ─ VL53 SCL                  │
+GPIO7 ─────────────────────── VL53 XSHUT                           │
 GPIO4 ────────────────────────────────────────── DS18B20 yellow ───┘
 
 GPIO5 ──┬── A3144 VCC          B+ ──┬── 470k ──┬── 470k ── GND
@@ -163,6 +197,9 @@ GPIO6 ──┴── A3144 OUT           (battery)   GPIO1 ── 100 nF ──
 GPIO10 ── UP button ── GND
 GPIO11 ── DOWN button ── GND
 GPIO12 ── OK button ── GND
+
+GPIO2  ── 1k ── NPN ── buzzer            (see "Haptics and buzzer wiring")
+GPIO13 ── 1k ── NPN ── vibration motor + diode
 
 All grounds together: OLED, VL53, DS18B20 black, A3144 pin 2, buttons, board GND.
 ```
@@ -214,6 +251,7 @@ Source: [firmware/src/main.cpp](firmware/src/main.cpp), config: [firmware/platfo
 - A calibration flow that computes the bottle capacity from the diameter and two distance readings.
 - Display timeout: the OLED sleeps after the timeout, and the first button press only wakes it.
 - **Real BLE** with NimBLE: hold DOWN (or Menu > Bluetooth) to advertise as `SmartBottle-XXXX` for 60 s. The OLED shows `BT` while advertising and `BT*` when connected. Details in [section 10](#10-ble-design).
+- **Haptics and buzzer**: non-blocking patterns for a button click, a saved setting, BLE connect and disconnect, a drink, a refill, an error and a reminder. Sound and Haptics can be switched off separately in Menu > Alerts. A **drink reminder** fires every N minutes (the Reminders interval) since the last drink, only between 08:00 and 22:00 local time once the clock is known, and not once the daily goal is reached. It wakes the screen and shows "Time to drink!". Menu > Alerts > Test alert plays the reminder pattern on demand.
 - A **clock**: the phone sets the time (and timezone) on every connection, the bottle saves it to flash and restores it after a reset, shows it in Menu > Clock, and rolls "Today" over at local midnight. Details in [section 10](#the-clock).
 - An event log in a 64-entry RAM buffer: every simulated drink (UP on Home) or refill (DOWN on Home) adds an event, and the phone downloads and acknowledges them. It is lost on reboot until the flash log exists.
 - Serial log at 115200 baud: every button press prints a line like `button 0 short` (0 = UP, 1 = DOWN, 2 = OK), plus `BLE connected`, `BLE command 0x..` and `BLE disconnected`.
@@ -355,6 +393,10 @@ Home (level, temperature, battery, today's intake, BT icon)
      ├─ Reminders
      │    ├─ Enabled   on / off
      │    └─ Interval  edit minutes
+     ├─ Alerts
+     │    ├─ Sound (buzzer)  on / off
+     │    ├─ Haptics         on / off
+     │    └─ Test alert      plays the reminder buzz and beep
      ├─ Bluetooth    status, toggle, name, pending events
      ├─ Settings
      │    ├─ Calibrate    diameter, empty, full (see section 7)
@@ -371,9 +413,9 @@ Detailed configuration (body weight, reminder schedule) is done in the phone app
 
 ### If the OLED shows garbage
 
-- **Blank screen:** check that the module's address is 0x3C and that SDA/SCL are on GPIO8/GPIO9. Some modules have a different pin order, so read the silkscreen.
+- **Blank screen:** check that the module's address is 0x3C and that SDA is on GPIO9 and SCL on GPIO8. Some modules have a different pin order, so read the silkscreen.
 - **Wrong or shifted picture:** some clones need `U8G2_SSD1306_128X32_ADAFRUIT_F_HW_I2C` instead of the UNIVISION variant. Change the one constructor line in `main.cpp`.
-- **Upside down:** change `U8G2_R0` to `U8G2_R2`.
+- **Upside down:** the firmware is currently set to `U8G2_R2` (rotated 180 degrees, to match how the screen is mounted). Change it to `U8G2_R0` to flip it back.
 - A 1.3" SH1106 128x64 module would need a different constructor and the earlier 64-pixel layout.
 
 ### If a button does nothing
@@ -608,7 +650,11 @@ smart waterbottle/
 │   └── super-mini-pinout.webp   pinout reference
 ├── firmware/              PlatformIO project for the ESP32-S3
 │   ├── platformio.ini
-│   └── src/main.cpp             menu UI, calibration, BLE, clock, simulated data
+│   ├── src/main.cpp             menu UI, calibration, BLE, clock, alerts, simulated data
+│   └── test_sketches/           standalone hardware tests, each with its own PlatformIO env
+│       ├── oled_test.cpp            `pio run -e oled-test -t upload`: I2C scan and display tests
+│       ├── motor_test.cpp           `pio run -e motor-test -t upload`: GPIO13 on 10 s / off 10 s
+│       └── buzzer_test.cpp          `pio run -e buzzer-test -t upload`: GPIO2 on 10 s / off 10 s (active buzzer)
 ├── tools/                 BLE test tools
 │   ├── ble-test.html            Web Bluetooth test page (Chrome / Edge)
 │   └── ble_monitor.py           command-line monitor (needs `pip install bleak`)
