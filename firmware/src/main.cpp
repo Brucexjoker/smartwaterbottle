@@ -2,10 +2,10 @@
 // Sensor values are simulated so the menu can be tested on its own.
 //
 // Buttons (to GND, internal pull-ups):
-//   GPIO5 = UP    short: up / +value        (Home: simulate a drink)
-//   GPIO3 = DOWN  short: down / -value      (Home: simulate a refill)
+//   GPIO10 = UP    short: up / +value        (Home: simulate a drink)
+//   GPIO11 = DOWN  short: down / -value      (Home: simulate a refill)
 //                 long : toggle Bluetooth (simulated, works on every screen)
-//   GPIO7 = OK    short: select / save      (Home: open menu)
+//   GPIO12 = OK    short: select / save      (Home: open menu)
 //                 long : back / cancel
 
 #include <Arduino.h>
@@ -15,8 +15,8 @@
 #include <math.h>
 
 // ---------- Pins ----------
-constexpr uint8_t PIN_UP = 5, PIN_DOWN = 3, PIN_OK = 7;
-constexpr uint8_t PIN_SDA = 8, PIN_SCL = 9;
+constexpr uint8_t PIN_UP = 10, PIN_DOWN = 11, PIN_OK = 12;
+constexpr uint8_t PIN_SDA = 9, PIN_SCL = 8;
 
 // ---------- Timing ----------
 constexpr uint16_t DEBOUNCE_MS = 30;
@@ -26,7 +26,7 @@ constexpr uint32_t TOAST_MS = 1500;
 constexpr uint32_t REFRESH_MS = 500;  // periodic redraw for live values
 
 // 0.91" 128x32 modules use the "UNIVISION" variant of the SSD1306 driver.
-U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
+U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R2, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
 Preferences prefs;
 
 // Text baselines for three rows of 6x10 text on a 32 pixel screen.

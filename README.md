@@ -114,7 +114,7 @@ Reference images: [docs/super-mini-board.png](docs/super-mini-board.png) and [do
 
 - The pinout shows **GPIO48 = RGB LED**. There is also a red LED near the USB port and a blue LED labelled BAT (charging indicator). Pin numbers and LED roles differ between Super Mini clones, so **verify on your board** (measure the current before and after removing LEDs).
 - A "BOOST" pad and "BATTERY +/-" pads are on the underside.
-- Boot-strapping pins: GPIO0 (BOOT button), GPIO3, GPIO45, GPIO46. GPIO3 is used for the DOWN button, which works as a normal input, but do not hold that button while the board resets or powers on. GPIO19/20 are the native USB pins. GPIO43/44 are UART0 TX/RX.
+- Boot-strapping pins: GPIO0 (BOOT button), GPIO3, GPIO45, GPIO46. Avoid using them for anything that is held low at power-up. GPIO19/20 are the native USB pins. GPIO43/44 are UART0 TX/RX.
 - RTC-capable GPIOs are GPIO0 to GPIO21 (used for deep-sleep wake). In light sleep, any GPIO can wake the chip.
 - The board's own buttons are BOOT (GPIO0) and RESET.
 - The board shows up as `/dev/ttyACM0` on Linux (USB ID 303a:1001, Espressif USB JTAG/serial).
@@ -127,22 +127,22 @@ Reference images: [docs/super-mini-board.png](docs/super-mini-board.png) and [do
 |---|---|---|---|
 | **OLED 128x32** | VCC, GND | 3V3, GND | in use |
 | | SDA, SCL | **GPIO8**, **GPIO9** | in use |
-| **UP button** | to GND | **GPIO5** | in use |
-| **DOWN button** | to GND | **GPIO3** | in use |
-| **OK button** | to GND | **GPIO7** | in use |
+| **UP button** | to GND | **GPIO10** | in use |
+| **DOWN button** | to GND | **GPIO11** | in use |
+| **OK button** | to GND | **GPIO12** | in use |
 | **VL53** | VIN, GND | 3V3, GND | planned |
 | | SDA, SCL | GPIO8, GPIO9 (shared with the OLED) | planned |
 | | XSHUT (if present) | **GPIO2** | planned |
 | **DS18B20** | red (VDD) | 3V3 | planned |
 | | black (GND) | GND | planned |
 | | yellow / white (DQ) | **GPIO4**, with a **4.7 kOhm** resistor to 3V3 | planned |
-| **A3144** | VCC (pin 1) | **GPIO10** (powered from a GPIO) | planned |
+| **A3144** | VCC (pin 1) | **GPIO5** (powered from a GPIO) | planned |
 | | GND (pin 2) | GND | planned |
-| | OUT (pin 3) | **GPIO11**, with a **10 kOhm** resistor to GPIO10 | planned |
+| | OUT (pin 3) | **GPIO6**, with a **10 kOhm** resistor to GPIO5 | planned |
 | **Battery sense** | divider midpoint | **GPIO1** (ADC1) | planned |
 | **LiPo** | + and - | **B+** and **B-** pads on the underside | planned |
 
-The earlier plan put the hall sensor on GPIO5/GPIO6 and the VL53 XSHUT on GPIO7. Those pins are now taken by the buttons, so the planned sensor pins above moved to free GPIOs (GPIO10, GPIO11, GPIO2). **Nothing on the planned list is wired yet**, so change them freely, and update the constants in the firmware to match.
+The buttons were moved from GPIO5/3/7 to GPIO10/11/12 when they were soldered on the perfboard. The planned sensor pins above use the pins that were free (GPIO5, GPIO6, GPIO2, GPIO4, GPIO1). **Nothing on the planned list is wired yet**, so change them freely, and update the constants in the firmware to match.
 
 ### Circuit sketch
 
@@ -156,13 +156,13 @@ GPIO9 (SCL) ───────────────── OLED SCL ─ VL5
 GPIO2 ─────────────────────── VL53 XSHUT                           │
 GPIO4 ────────────────────────────────────────── DS18B20 yellow ───┘
 
-GPIO10 ─┬── A3144 VCC          B+ ──┬── 470k ──┬── 470k ── GND
+GPIO5 ──┬── A3144 VCC          B+ ──┬── 470k ──┬── 470k ── GND
         10k                         │          │
-GPIO11 ─┴── A3144 OUT           (battery)   GPIO1 ── 100 nF ── GND
+GPIO6 ──┴── A3144 OUT           (battery)   GPIO1 ── 100 nF ── GND
 
-GPIO5 ── UP button ── GND
-GPIO3 ── DOWN button ── GND
-GPIO7 ── OK button ── GND
+GPIO10 ── UP button ── GND
+GPIO11 ── DOWN button ── GND
+GPIO12 ── OK button ── GND
 
 All grounds together: OLED, VL53, DS18B20 black, A3144 pin 2, buttons, board GND.
 ```
@@ -320,9 +320,9 @@ Three buttons and a 128x32 OLED (three text rows). All values on screen are simu
 
 | Button | GPIO | Short press | Long press (about 0.6 s) |
 |---|---|---|---|
-| **UP** | 5 | Move up / increase a value. On Home: simulate a drink of 250 ml | none |
-| **DOWN** | 3 | Move down / decrease a value. On Home: simulate a refill | Start or stop Bluetooth advertising (disconnect if connected), works on every screen |
-| **OK** | 7 | Select / save. On Home: open the menu | **Back** / cancel |
+| **UP** | 10 | Move up / increase a value. On Home: simulate a drink of 250 ml | none |
+| **DOWN** | 11 | Move down / decrease a value. On Home: simulate a refill | Start or stop Bluetooth advertising (disconnect if connected), works on every screen |
+| **OK** | 12 | Select / save. On Home: open the menu | **Back** / cancel |
 
 There is no dedicated Back button. **Back is a long press on OK.** Timings: debounce 30 ms, long press 600 ms. The first press after the display sleeps only wakes it.
 
@@ -564,7 +564,6 @@ Everything needed to continue on Windows 10 or 11.
 | Anyone nearby can connect while the bottle advertises | Add pairing/bonding and encryption before the demo |
 | Web Bluetooth page does not work in Firefox | Use Chrome, Chromium or Edge, or the Python monitor |
 | Magnet chatter near the threshold | Debounce about 100 ms |
-| GPIO3 (DOWN button) is a strapping pin | Do not hold it while resetting or powering on |
 | Flash size assumed to be 4 MB | Check the chip if upload or boot fails |
 | Prototype judged as not functional by IPS | Must be a real working device with a documented test log and battery measurement, not a simulation |
 | iOS not buildable on Windows | Decide early. Android only is acceptable for the demo |
