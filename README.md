@@ -645,6 +645,7 @@ To fit the time, get the **real sensors** into the working menu first, because t
 smart waterbottle/
 ├── README.md              this file
 ├── docs/
+│   ├── concept-review.pdf       concept and technical review (snapshot of the shared document)
 │   ├── vit-eoi-poster.jpg       the problem statement
 │   ├── super-mini-board.png     board picture (LEDs, buttons, pads)
 │   └── super-mini-pinout.webp   pinout reference
