@@ -488,7 +488,7 @@ The ESP32 has no battery-backed clock, so:
 
 ### Test tools (in `tools/`)
 
-- **[tools/ble-test.html](tools/ble-test.html)**: a Web Bluetooth page with live status cards, Set time, Sync events and Set goal. It needs **Chrome, Chromium or Edge**. **Firefox does not support Web Bluetooth** (the page then says "Web Bluetooth is not available in this browser"). On Linux, if the device picker does not appear, enable `chrome://flags/#enable-experimental-web-platform-features` and restart the browser. The log box at the bottom shows "first status notification received" when it works.
+- **[tools/ble-test.html](tools/ble-test.html)**: a Web Bluetooth page with live status cards (level, temperature, battery, today, goal, clock, logging lock), two live charts of the last 2 minutes (level and temperature), Set time, Sync events, Set goal, and Lock / Unlock logging. Event rows show drink, refill or correction. It needs **Chrome, Chromium or Edge**. **Firefox does not support Web Bluetooth** (the page then says "Web Bluetooth is not available in this browser"). On Linux, if the device picker does not appear, enable `chrome://flags/#enable-experimental-web-platform-features` and restart the browser. The log box at the bottom shows "first status notification received" when it works.
 - **[tools/ble_monitor.py](tools/ble_monitor.py)**: a command-line monitor that needs no browser. It connects, sets the clock and timezone, downloads and acknowledges events, then prints live status until Ctrl+C. Setup (once, from the `tools` folder):
 
   ```bash

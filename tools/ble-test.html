@@ -47,6 +47,15 @@
     <div class="stat"><small>Today</small><b id="today">-</b></div>
     <div class="stat"><small>Goal</small><b id="goal">-</b></div>
     <div class="stat"><small>Clock</small><b id="clock">-</b></div>
+    <div class="stat"><small>Logging</small><b id="lock">-</b></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><b>Live, last 2 minutes</b><span class="muted" id="liveNote">waiting for data</span></div>
+    <div class="muted">Water level (ml)</div>
+    <svg id="chartLevel" viewBox="0 0 600 70" width="100%" height="70" role="img" aria-label="Water level, last 2 minutes"></svg>
+    <div class="muted">Temperature (&deg;C)</div>
+    <svg id="chartTemp" viewBox="0 0 600 70" width="100%" height="70" role="img" aria-label="Temperature, last 2 minutes"></svg>
   </div>
 
   <div class="card row">
@@ -54,6 +63,8 @@
     <button id="sync" disabled>Sync events</button>
     <input id="goalIn" type="number" min="500" max="5000" step="100" value="2400" aria-label="Goal in ml">
     <button id="setGoal" disabled>Set goal (ml)</button>
+    <button id="lockOn" disabled>Lock logging</button>
+    <button id="lockOff" disabled>Unlock logging</button>
   </div>
 
   <div class="card">
@@ -77,16 +88,19 @@ const $ = id => document.getElementById(id);
 let device, ctl, stat, evt, lastSeq = null, count = 0;
 
 const log = m => { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; };
-const setUi = on => ['disconnect','setTime','sync','setGoal'].forEach(i => $(i).disabled = !on);
+const setUi = on => ['disconnect','setTime','sync','setGoal','lockOn','lockOff'].forEach(i => $(i).disabled = !on);
 
 function onStatus(dv) {
   if (dv.byteLength < 10) { log('status packet too short (' + dv.byteLength + ' bytes)'); return; }
   $('level').textContent = dv.getUint16(0, true) + ' ml';
-  $('temp').textContent  = (dv.getInt16(2, true) / 100).toFixed(1) + ' °C';
+  const rawT = dv.getInt16(2, true), tempOk = rawT !== -32768;
+  $('temp').textContent  = tempOk ? (rawT / 100).toFixed(1) + ' °C' : '--';
   $('batt').textContent  = dv.getUint8(4) + ' %';
   $('today').textContent = dv.getUint16(5, true) + ' ml';
   $('goal').textContent  = dv.getUint16(7, true) + ' ml';
   $('clock').textContent = (dv.getUint8(9) & 1) ? ((dv.getUint8(9) & 2) ? 'resync due' : 'synced') : 'not set';
+  $('lock').textContent  = (dv.getUint8(9) & 4) ? 'LOCKED' : 'active';
+  pushSample(dv.getUint16(0, true), tempOk ? rawT / 100 : null);
 }
 
 function onEvent(dv) {
@@ -98,11 +112,13 @@ function onEvent(dv) {
     return;
   }
   const ts = dv.getUint32(0, true), level = dv.getUint16(4, true), delta = dv.getInt16(6, true);
-  const temp = dv.getInt16(8, true) / 100, flags = dv.getUint8(10), seq = dv.getUint8(11);
+  const rawTemp = dv.getInt16(8, true), flags = dv.getUint8(10), seq = dv.getUint8(11);
+  const tempText = rawTemp === -32768 ? '--' : (rawTemp / 100).toFixed(1) + ' °C';
+  const kind = (flags & 4) ? 'correction' : (flags & 1) ? 'refill' : 'drink';
   lastSeq = seq; count++;
   const when = (flags & 0x80) ? ts + ' s since boot' : new Date(ts * 1000).toLocaleString();
   const tr = document.createElement('tr');
-  tr.innerHTML = `<td>${seq}</td><td>${when}</td><td class="${delta < 0 ? 'neg' : 'pos'}">${delta > 0 ? '+' : ''}${delta} ml</td><td>${level} ml</td><td>${temp.toFixed(1)} °C</td><td>${(flags & 1) ? 'refill' : 'drink'}</td>`;
+  tr.innerHTML = `<td>${seq}</td><td>${when}</td><td class="${delta < 0 ? 'neg' : 'pos'}">${delta > 0 ? '+' : ''}${delta} ml</td><td>${level} ml</td><td>${tempText}</td><td>${kind}</td>`;
   $('events').prepend(tr);
   $('empty').style.display = 'none';
 }
@@ -145,6 +161,31 @@ $('sync').onclick = async () => {
   count = 0; lastSeq = null; $('events').innerHTML = ''; $('empty').style.display = '';
   await ctl.writeValue(Uint8Array.of(0x03)); log('sync requested');
 };
+
+$('lockOn').onclick = async () => { await ctl.writeValue(Uint8Array.of(0x05, 1)); log('lock logging requested'); };
+$('lockOff').onclick = async () => { await ctl.writeValue(Uint8Array.of(0x05, 0)); log('unlock logging requested'); };
+
+// Live charts: the last 120 status samples (one per second).
+const samples = [];
+function drawChart(id, values, unit, decimals) {
+  const svg = $(id), W = 600, H = 70, pad = 4, ok = values.filter(v => v !== null);
+  if (ok.length < 2) { svg.innerHTML = ''; return; }
+  let lo = Math.min(...ok), hi = Math.max(...ok);
+  if (hi - lo < (decimals ? 0.5 : 20)) { const mid = (hi + lo) / 2, half = decimals ? 0.25 : 10; lo = mid - half; hi = mid + half; }
+  const x = i => pad + i * (W - 2 * pad) / Math.max(1, values.length - 1);
+  const y = v => H - pad - (v - lo) / (hi - lo) * (H - 2 * pad);
+  const pts = values.map((v, i) => v === null ? null : x(i).toFixed(1) + ',' + y(v).toFixed(1)).filter(Boolean).join(' ');
+  svg.innerHTML = `<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2"/>` +
+    `<text x="${W - pad}" y="12" text-anchor="end" font-size="11" fill="var(--muted)">${hi.toFixed(decimals)} ${unit}</text>` +
+    `<text x="${W - pad}" y="${H - 6}" text-anchor="end" font-size="11" fill="var(--muted)">${lo.toFixed(decimals)} ${unit}</text>`;
+}
+function pushSample(level, temp) {
+  samples.push({ level, temp });
+  if (samples.length > 120) samples.shift();
+  drawChart('chartLevel', samples.map(s => s.level), 'ml', 0);
+  drawChart('chartTemp', samples.map(s => s.temp), '°C', 1);
+  $('liveNote').textContent = samples.length + ' samples';
+}
 
 $('setGoal').onclick = async () => {
   const g = parseInt($('goalIn').value, 10), b = new Uint8Array(3);
