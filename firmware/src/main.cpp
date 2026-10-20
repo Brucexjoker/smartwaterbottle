@@ -25,7 +25,7 @@
 constexpr uint8_t PIN_UP = 10, PIN_DOWN = 11, PIN_OK = 12;
 constexpr uint8_t PIN_SDA = 9, PIN_SCL = 8;
 constexpr uint8_t PIN_ONEWIRE = 7;  // DS18B20 data, 4.7 kOhm pull-up to 3V3
-constexpr uint8_t PIN_BUZZER = 2;   // through an NPN transistor, see README
+constexpr uint8_t PIN_BUZZER = 3;   // through an NPN transistor, see README
 constexpr uint8_t PIN_MOTOR = 13;   // vibration motor through an NPN transistor + flyback diode
 #define BUZZER_PASSIVE 1            // 1 = passive buzzer (driven with a tone), 0 = active buzzer (on/off)
 constexpr uint8_t BUZZER_LEDC_CH = 0;

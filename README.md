@@ -133,7 +133,7 @@ Reference images: [docs/super-mini-board.png](docs/super-mini-board.png) and [do
 | **UP button** | to GND | **GPIO10** | in use |
 | **DOWN button** | to GND | **GPIO11** | in use |
 | **OK button** | to GND | **GPIO12** | in use |
-| **Buzzer** | driver transistor base (through 1 kOhm) | **GPIO2** | in use (driven with tones, `BUZZER_PASSIVE 1`) |
+| **Buzzer** | driver transistor base (through 1 kOhm) | **GPIO3** | in use (driven with tones, `BUZZER_PASSIVE 1`). GPIO3 is a boot-strapping pin: keep the base resistor and transistor as drawn, and do not tie the pin high at power-up |
 | **Vibration motor** | driver transistor base (through 1 kOhm) | **GPIO13** | new (firmware ready, not wired yet) |
 | **VL53** | VIN, GND | 3V3, GND | planned |
 | | SDA, SCL | GPIO9, GPIO8 (shared with the OLED) | planned |
@@ -167,7 +167,7 @@ GPIO13 ── 1 kOhm ── base   collector
                                │
                             buzzer (+)
                                │
-GPIO2 ── 1 kOhm ── base    collector
+GPIO3 ── 1 kOhm ── base    collector
                          NPN
                          emitter ── GND
 ```
@@ -175,7 +175,7 @@ GPIO2 ── 1 kOhm ── base    collector
 - The **diode across the motor** protects the transistor from the voltage spike when the motor stops. Do not leave it out. A buzzer does not need one.
 - Transistor pinout differs by part (2N2222 TO-92 flat side: E B C, BC547: C B E, S8050: E B C). Check your part's datasheet.
 - **Buzzer mode:** the firmware is set to `BUZZER_PASSIVE 1`, which plays tones through the ESP32's PWM. This sounded best on the buzzer in use (which may be an active type), because the alert patterns then differ in pitch and not only in rhythm. **Active buzzer:** set `BUZZER_PASSIVE` to 0 in `main.cpp`. To tell them apart, touch a battery or 3V3 across an active one and it beeps by itself. A passive one only clicks.
-- A very small buzzer (under about 10 mA) can be driven straight from GPIO2 through a 100 Ohm resistor for a quick test, but use the transistor on the final build.
+- A very small buzzer (under about 10 mA) can be driven straight from GPIO3 through a 100 Ohm resistor for a quick test, but use the transistor on the final build.
 - Both are controlled from Menu > Alerts (Sound and Haptics on/off, plus a Test alert).
 
 ### Circuit sketch
@@ -198,7 +198,7 @@ GPIO10 ── UP button ── GND
 GPIO11 ── DOWN button ── GND
 GPIO12 ── OK button ── GND
 
-GPIO2  ── 1k ── NPN ── buzzer            (see "Haptics and buzzer wiring")
+GPIO3  ── 1k ── NPN ── buzzer            (see "Haptics and buzzer wiring")
 GPIO13 ── 1k ── NPN ── vibration motor + diode
 
 All grounds together: OLED, VL53, DS18B20 black, A3144 pin 2, buttons, board GND.
@@ -673,7 +673,7 @@ smart waterbottle/
 │   └── test_sketches/           standalone hardware tests, each with its own PlatformIO env
 │       ├── oled_test.cpp            `pio run -e oled-test -t upload`: I2C scan and display tests
 │       ├── motor_test.cpp           `pio run -e motor-test -t upload`: GPIO13 on 10 s / off 10 s
-│       └── buzzer_test.cpp          `pio run -e buzzer-test -t upload`: GPIO2 on 10 s / off 10 s (active buzzer)
+│       └── buzzer_test.cpp          `pio run -e buzzer-test -t upload`: GPIO3 on 10 s / off 10 s (active buzzer)
 ├── tools/                 BLE test tools
 │   ├── ble-test.html            Web Bluetooth test page (Chrome / Edge)
 │   └── ble_monitor.py           command-line monitor (needs `pip install bleak`)

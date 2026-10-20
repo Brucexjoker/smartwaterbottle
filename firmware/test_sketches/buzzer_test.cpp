@@ -1,7 +1,7 @@
 // Active buzzer test: 10 s on, 10 s off, forever. Not part of the bottle firmware.
 //
 // Wiring (buzzer through an NPN transistor):
-//   GPIO2 -> 1 kOhm -> transistor base
+//   GPIO3 -> 1 kOhm -> transistor base
 //   transistor emitter -> GND
 //   buzzer (+, the long leg) to 3V3, buzzer (-) to the transistor collector
 //
@@ -11,7 +11,7 @@
 // Run: pio run -e buzzer-test -t upload && pio device monitor -e buzzer-test
 #include <Arduino.h>
 
-constexpr uint8_t PIN_BUZZER = 2;
+constexpr uint8_t PIN_BUZZER = 3;
 constexpr uint32_t ON_MS = 10000;
 constexpr uint32_t OFF_MS = 10000;
 
@@ -20,7 +20,7 @@ void setup() {
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_BUZZER, LOW);
   delay(1500);  // let the USB serial connect
-  Serial.println("\nbuzzer test: GPIO2, 10 s on / 10 s off");
+  Serial.println("\nbuzzer test: GPIO3, 10 s on / 10 s off");
 }
 
 void loop() {
