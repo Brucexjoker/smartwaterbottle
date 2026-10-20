@@ -10,7 +10,7 @@ This file is the full project record: the problem statement, every design decisi
 
 | Area | State |
 |---|---|
-| Menu UI on the OLED, 3 buttons | **Done and flashed**. The layout was drawn for a 128x32 screen and now runs in the top half of a 128x64 one until it is redesigned |
+| Menu UI on the OLED, 3 buttons | **Done and flashed**, redesigned for the 128x64 display |
 | Calibration flow (diameter + empty/full distance) | **Done and flashed** (simulated VL53 readings) |
 | VL53L0X distance and level, drink detection | **In the firmware and starting up correctly**; accuracy not yet checked against measured volumes (calibrate first) |
 | DS18B20 temperature | **Working** (tested on its own and in the firmware) |
@@ -98,7 +98,7 @@ The bottle is a **simple logger**. The phone stores the history and does the mat
 |---|---|---|
 | ESP32-S3 Super Mini | Controller with BLE and an onboard LiPo charger | Board and pinout images in `docs/` |
 | VL53L0X or VL53L1X (**model to be confirmed**) | Water level by distance | L0X reads reliably from about 3-4 cm, L1X from about 4 cm. The two use different libraries. |
-| **0.96" OLED, 128x64, SSD1306, I2C** | Display and menu | I2C address 0x3C. The first display (0.91" 128x32) failed and was replaced. The menu layout still uses only the top 32 rows |
+| **0.96" OLED, 128x64, SSD1306, I2C** | Display and menu | I2C address 0x3C. The first display (0.91" 128x32) failed and was replaced. The screens are laid out for 128x64 |
 | DS18B20 waterproof (stainless) probe | Water temperature | Food-safe stainless probe, 3.3 V powered (not parasitic) |
 | A3144 hall-effect sensor + magnet | Lid open/close detection | See [section 6](#6-hall-sensor-a3144-notes) |
 | **3 push buttons** | UP, DOWN, OK | Wired to GND with internal pull-ups |
@@ -128,7 +128,7 @@ Reference images: [docs/super-mini-board.png](docs/super-mini-board.png) and [do
 
 | Part | Part pin | ESP32-S3 Super Mini | Status |
 |---|---|---|---|
-| **OLED 128x32** | VCC, GND | 3V3, GND | in use |
+| **OLED 128x64** | VCC, GND | 3V3, GND | in use |
 | | SDA, SCL | **GPIO9**, **GPIO8** | in use |
 | **UP button** | to GND | **GPIO10** | in use |
 | **DOWN button** | to GND | **GPIO11** | in use |
@@ -354,7 +354,7 @@ Put a multimeter (or a Nordic PPK2) in series with the battery and read the whol
 
 ## 9. Menu and buttons
 
-Three buttons and a 128x32 OLED (three text rows). All values on screen are simulated until the sensors are connected.
+Three buttons and a 128x64 OLED. Level and temperature come from the real sensors. The battery percentage and the history before today are placeholders.
 
 | Button | GPIO | Short press | Long press (about 0.6 s) |
 |---|---|---|---|
@@ -373,12 +373,20 @@ There is no dedicated Back button. **Back is a long press on OK.** Timings: debo
 | Bluetooth | Toggle Bluetooth | Back to the menu |
 | Calibrate | Next step / measure / save | Exit without saving |
 
-### Screens (128x32)
+### Screens (128x64)
 
-- **Home:** a big level number on the left (`650 ml`), and a right column with temperature, battery % (with "BT" when Bluetooth is on) and intake/goal. A thin intake progress line runs along the bottom.
-- **Menu:** three rows visible, the selected row inverted, with a scrollbar on the right. No title row (no space).
-- **Edit:** the setting name on top, the value large and centred, with `-` and `+` at the edges, and "OK=save hold=cancel".
-- **Today:** intake text and a progress bar. **History:** 7 bars with a dotted goal line, and today's bar drawn as an outline. **Temperature:** a big reading with min and max. **Bluetooth, Calibrate, About:** three text rows each.
+Every screen has a title bar with a rule under it, except Home.
+
+- **Home:** a top bar with the temperature, a Bluetooth badge (outlined while advertising, filled when connected) and the battery icon with its percentage. Below it, the water level in large digits with a bottle gauge on the right that fills with the level, the level as a percentage of the bottle size, and a progress bar with the day's intake against the goal.
+- **Menu:** the title with the position (for example `3/8`), four rows with the selected row inverted, and a scrollbar on the right. Toggles and values show on the right of each row.
+- **Edit:** the setting name, the value large and centred, a slider showing where the value sits between its minimum and maximum, and the key hints.
+- **Today:** the intake in large digits next to the goal, a wide progress bar, the percentage and the last drink.
+- **History:** seven bars for the last seven days with day labels, a dotted goal line, and today's bar drawn as an outline.
+- **Temperature:** a large reading with a thermometer gauge, and the minimum and maximum.
+- **Bluetooth:** the state in bold (Off, Advertising, Connected), the time left or the events pending, the device name and the key hint.
+- **Calibrate:** a step counter (1 / 3 to 3 / 3), the instruction, the live distance from the sensor while measuring, and at the end the capacity, height and diameter.
+- **Sensor test:** the live VL53L0X distance, the DS18B20 temperature, the level, and the stored empty and full distances.
+- **Clock:** the time in large digits, the date, whether it is synced, and the timezone. **About:** version, battery, free memory and uptime.
 - **Toasts** (such as "Saved" and "Drink logged") appear as a small centred box for 1.5 s.
 
 ### Menu tree
