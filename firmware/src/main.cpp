@@ -1,22 +1,27 @@
-// Smart water bottle: OLED menu test firmware for a 0.91" 128x32 SSD1306.
-// Sensor values are simulated so the menu can be tested on its own.
+// Smart water bottle firmware for an ESP32-S3 Super Mini with a 0.91" 128x32 OLED.
+// Level comes from a VL53L0X (I2C), temperature from a DS18B20 (GPIO1). The battery percentage
+// and the history before today are still placeholders.
 //
 // Buttons (to GND, internal pull-ups):
-//   GPIO10 = UP    short: up / +value        (Home: simulate a drink)
-//   GPIO11 = DOWN  short: down / -value      (Home: simulate a refill)
-//                 long : toggle Bluetooth (simulated, works on every screen)
+//   GPIO10 = UP    short: up / +value
+//   GPIO11 = DOWN  short: down / -value
+//                  long : start or stop Bluetooth (works on every screen)
 //   GPIO12 = OK    short: select / save      (Home: open menu)
-//                 long : back / cancel
+//                  long : back / cancel
 
 #include <Arduino.h>
 #include <U8g2lib.h>
 #include <Preferences.h>
 #include <NimBLEDevice.h>
+#include <VL53L0X.h>
+#include <OneWire.h>
+#include <DallasTemperature.h>
 #include <math.h>
 
 // ---------- Pins ----------
 constexpr uint8_t PIN_UP = 10, PIN_DOWN = 11, PIN_OK = 12;
 constexpr uint8_t PIN_SDA = 9, PIN_SCL = 8;
+constexpr uint8_t PIN_ONEWIRE = 7;  // DS18B20 data, 4.7 kOhm pull-up to 3V3
 constexpr uint8_t PIN_BUZZER = 2;   // through an NPN transistor, see README
 constexpr uint8_t PIN_MOTOR = 13;   // vibration motor through an NPN transistor + flyback diode
 #define BUZZER_PASSIVE 1            // 1 = passive buzzer (driven with a tone), 0 = active buzzer (on/off)
@@ -30,7 +35,7 @@ constexpr uint32_t TOAST_MS = 1500;
 constexpr uint32_t REFRESH_MS = 500;  // periodic redraw for live values
 
 // 0.91" 128x32 modules use the "UNIVISION" variant of the SSD1306 driver.
-U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R2, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
+U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
 Preferences prefs;
 
 // Text baselines for three rows of 6x10 text on a 32 pixel screen.
@@ -175,22 +180,82 @@ void feedbackTick(uint32_t now) {
 
 uint32_t lastDrinkMs = 0, lastNudgeMs = 0;  // for drink reminders
 
-// ---------- Simulated bottle data ----------
-float levelMl = 650;
-float tempC = 21.5f, tempMin = 99, tempMax = -99;
+// ---------- Bottle data ----------
+// Level and temperature come from the VL53L0X and the DS18B20. The battery and the
+// 7-day history before today are still placeholder values.
+float levelMl = 0;
+float tempC = 0, tempMin = 99, tempMax = -99;
+bool tempValid = false;
 int todayMl = 0, lastDrinkMl = 0;
 int battPct = 87;
 int history[7] = {1800, 2100, 1500, 2400, 1900, 2200, 0};  // last entry is today
 bool bleOn = false;
 uint32_t bleUntil = 0;
 
-// Simulated bottle: 230 mm deep inside, water reaches 185 mm up at the full line.
-constexpr float SIM_DEPTH_MM = 230, SIM_FULL_HEIGHT_MM = 185;
 constexpr float MIN_RANGE_MM = 40;  // VL53 is unreliable closer than this
 
-// TODO: replace with the real VL53 reading (median of several samples).
-float readDistanceMm(bool bottleIsFull) {
-  return bottleIsFull ? SIM_DEPTH_MM - SIM_FULL_HEIGHT_MM : SIM_DEPTH_MM;
+// ---------- Sensors ----------
+VL53L0X tof;
+OneWire oneWire(PIN_ONEWIRE);
+DallasTemperature ds(&oneWire);
+bool tofOk = false, dsOk = false;
+float distMm = -1;  // last good distance, -1 = none yet
+
+void sensorsInit() {
+  tof.setTimeout(200);
+  Wire.beginTransmission(0x29);                      // is anything answering at the VL53 address?
+  bool tofPresent = Wire.endTransmission() == 0;     // (init() alone takes about a minute to give up)
+  tofOk = tofPresent && tof.init();
+  Serial.printf("[%lu ms] VL53 done\n", millis());
+  if (tofOk) tof.setMeasurementTimingBudget(33000);  // about 33 ms per reading
+  ds.begin();
+  Serial.printf("[%lu ms] ds.begin done\n", millis());
+  ds.setResolution(10);            // 10 bit: about 0.19 s per conversion
+  ds.setWaitForConversion(false);  // never block the loop
+  dsOk = ds.getDeviceCount() > 0;
+  Serial.printf("[%lu ms] ds count done\n", millis());
+  if (dsOk) ds.requestTemperatures();
+  Serial.printf("VL53L0X %s, DS18B20 %s\n", tofOk ? "ok" : "NOT FOUND", dsOk ? "ok" : "NOT FOUND");
+}
+
+// Median of several single-shot readings, or -1 if too few are valid.
+float measureDistanceMm(uint8_t samples) {
+  if (!tofOk) return -1;
+  float v[15];
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < samples && i < 15; i++) {
+    uint16_t r = tof.readRangeSingleMillimeters();
+    if (!tof.timeoutOccurred() && r < 2000) v[n++] = r;  // 8190+ means no target
+  }
+  if (n < (samples + 1) / 2) return -1;
+  for (uint8_t i = 1; i < n; i++)  // insertion sort
+    for (uint8_t j = i; j > 0 && v[j] < v[j - 1]; j--) { float t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
+  return v[n / 2];
+}
+
+// Temperature: request, wait for the conversion, read, repeat. Never blocks.
+void tempTick(uint32_t now) {
+  static uint32_t lastRequest = 0;
+  if (now - lastRequest < 1000) return;
+  lastRequest = now;
+  if (!dsOk) {  // probe missing at boot or unplugged: look again
+    ds.begin();
+    dsOk = ds.getDeviceCount() > 0;
+    if (dsOk) { ds.setResolution(10); ds.setWaitForConversion(false); }
+  }
+  if (dsOk) {
+    float t = ds.getTempCByIndex(0);
+    if (t == DEVICE_DISCONNECTED_C || t < -50 || t > 120) {
+      tempValid = false;
+      dsOk = false;
+    } else {
+      tempC = t;
+      tempValid = true;
+      tempMin = min(tempMin, tempC);
+      tempMax = max(tempMax, tempC);
+    }
+    if (dsOk) ds.requestTemperatures();
+  }
 }
 
 // Water volume between two sensor readings in a cylindrical bottle.
@@ -212,6 +277,11 @@ void fmtTemp(float c, char* b, size_t n) {
   else snprintf(b, n, "%.1f C", c);
 }
 
+void fmtTempNow(char* b, size_t n) {
+  if (tempValid) fmtTemp(tempC, b, n);
+  else snprintf(b, n, "-- %s", cfg[CFG_UNITS] ? "F" : "C");
+}
+
 void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
   switch (idx) {
     case CFG_GOAL:
@@ -231,7 +301,7 @@ void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
 }
 
 // ---------- Menu model ----------
-enum Screen : uint8_t { S_HOME, S_MENU, S_TODAY, S_HISTORY, S_TEMP, S_EDIT, S_BT, S_CAL, S_ABOUT, S_CLOCK };
+enum Screen : uint8_t { S_HOME, S_MENU, S_TODAY, S_HISTORY, S_TEMP, S_EDIT, S_BT, S_CAL, S_ABOUT, S_CLOCK, S_SENSORS };
 enum Kind : uint8_t { K_SUBMENU, K_SCREEN, K_EDIT, K_TOGGLE, K_ACTION };
 enum MenuId : uint8_t { M_MAIN, M_REMIND, M_SETTINGS, M_ALERTS };
 
@@ -256,6 +326,7 @@ const Item remindItems[] = {
 };
 const Item settingsItems[] = {
   {"Calibrate",   K_SCREEN, S_CAL},
+  {"Sensor test", K_SCREEN, S_SENSORS},
   {"Bottle size", K_EDIT,   CFG_BOTTLE},
   {"Diameter",    K_EDIT,   CFG_DIAM},
   {"Units",       K_TOGGLE, CFG_UNITS},
@@ -413,7 +484,7 @@ void addEvent(int16_t delta, uint8_t flags) {
   e.ts = nowUnix();
   e.levelMl = (uint16_t)levelMl;
   e.deltaMl = delta;
-  e.tempX100 = (int16_t)(tempC * 100);
+  e.tempX100 = tempValid ? (int16_t)(tempC * 100) : (int16_t)-32768;
   e.flags = flags | (timeSet ? 0 : timeRestored ? 0x40 : 0x80);
   e.seq = (uint8_t)evTotal;
   evBuf[evTotal % EV_MAX] = e;
@@ -444,7 +515,7 @@ class ControlCb : public NimBLECharacteristicCallbacks {
 };
 
 void bleUpdateStatus(bool notify) {
-  StatusPkt p{(uint16_t)levelMl, (int16_t)(tempC * 100), (uint8_t)battPct,
+  StatusPkt p{(uint16_t)levelMl, tempValid ? (int16_t)(tempC * 100) : (int16_t)-32768, (uint8_t)battPct,
               (uint16_t)todayMl, (uint16_t)cfg[CFG_GOAL], (uint8_t)((timeSet ? 1 : 0) | (clockNeedsSync() ? 2 : 0))};
   chStatus->setValue((uint8_t*)&p, sizeof p);
   if (notify) chStatus->notify();
@@ -617,7 +688,7 @@ void drawHome() {
 
   // right: temperature, battery (+BT), intake / goal
   u8g2.setFont(u8g2_font_5x7_tf);
-  fmtTemp(tempC, b, sizeof b);
+  fmtTempNow(b, sizeof b);
   drawRight(127, 7, b);
   snprintf(b, sizeof b, bleConnected ? "BT* %d%%" : bleOn ? "BT %d%%" : "%d%%", battPct);
   drawRight(127, 16, b);
@@ -695,7 +766,8 @@ void drawHistory() {
 
 void drawTemp() {
   char b[20];
-  if (cfg[CFG_UNITS]) snprintf(b, sizeof b, "%.1f", tempC * 9.0f / 5.0f + 32.0f);
+  if (!tempValid) snprintf(b, sizeof b, "--");
+  else if (cfg[CFG_UNITS]) snprintf(b, sizeof b, "%.1f", tempC * 9.0f / 5.0f + 32.0f);
   else snprintf(b, sizeof b, "%.1f", tempC);
   u8g2.setFont(u8g2_font_logisoso20_tn);
   u8g2.drawStr(0, 26, b);
@@ -704,12 +776,16 @@ void drawTemp() {
   u8g2.drawStr(w + 3, 26, cfg[CFG_UNITS] ? "F" : "C");
   u8g2.setFont(u8g2_font_5x7_tf);
   char t[12];
-  fmtTemp(tempMin, t, sizeof t);
-  snprintf(b, sizeof b, "min %s", t);
-  drawRight(127, 12, b);
-  fmtTemp(tempMax, t, sizeof t);
-  snprintf(b, sizeof b, "max %s", t);
-  drawRight(127, 24, b);
+  if (tempMax >= tempMin) {
+    fmtTemp(tempMin, t, sizeof t);
+    snprintf(b, sizeof b, "min %s", t);
+    drawRight(127, 12, b);
+    fmtTemp(tempMax, t, sizeof t);
+    snprintf(b, sizeof b, "max %s", t);
+    drawRight(127, 24, b);
+  } else {
+    drawRight(127, 12, dsOk ? "reading..." : "no probe");
+  }
 }
 
 void drawEdit() {
@@ -764,6 +840,26 @@ void drawCal() {
   }
 }
 
+void drawSensors() {
+  char b[28];
+  if (!tofOk) snprintf(b, sizeof b, "VL53L0X not found");
+  else if (distMm < 0) snprintf(b, sizeof b, "VL53 no reading");
+  else snprintf(b, sizeof b, "Dist %.0f mm", distMm);
+  u8g2.drawStr(0, R0, b);
+  if (tempValid) {
+    fmtTemp(tempC, b, sizeof b);
+    char t[28];
+    snprintf(t, sizeof t, "Temp %s", b);
+    u8g2.drawStr(0, R1, t);
+  } else {
+    u8g2.drawStr(0, R1, dsOk ? "DS18B20 reading..." : "DS18B20 not found");
+  }
+  fmtVol(levelMl, b, sizeof b);
+  char l[28];
+  snprintf(l, sizeof l, "Level %s", b);
+  u8g2.drawStr(0, R2, l);
+}
+
 void drawAbout() {
   char b[28];
   u8g2.drawStr(0, R0, "Smart Bottle v0.1");
@@ -812,6 +908,7 @@ void render() {
     case S_CAL:     drawCal(); break;
     case S_ABOUT:   drawAbout(); break;
     case S_CLOCK:   drawClock(); break;
+    case S_SENSORS: drawSensors(); break;
   }
   if (millis() < toastUntil) {  // overlay box
     u8g2.setFont(u8g2_font_6x10_tf);
@@ -827,25 +924,44 @@ void render() {
 }
 
 // ---------- Actions ----------
-void simulateDrink() {
-  int sip = min<int>(250, (int)levelMl);
-  if (sip <= 0) { toast("Bottle empty"); feedback(P_ERROR); return; }
-  levelMl -= sip;
-  todayMl += sip;
-  lastDrinkMl = sip;
-  history[6] = todayMl;
-  addEvent(-sip, 0);
-  lastDrinkMs = millis();
-  feedback(P_DRINK);
-  toast("Drink logged");
-}
+// Level tracking. The level is read every 0.5 s while the display is on (every 2 s otherwise).
+// When the distance has been steady for about 1.5 s the level counts as settled, and a change of
+// 20 ml or more against the last settled level is a drink (drop) or a refill (rise).
+// Once the lid sensor exists, this will run only after the lid closes.
+void levelTick(uint32_t now) {
+  static uint32_t last = 0;
+  static float lastDist = -1, settledMl = -1;
+  static uint8_t stable = 0;
+  if (now - last < (displayOn ? 500UL : 2000UL)) return;
+  last = now;
 
-void simulateRefill() {
-  int added = (int)(cfg[CFG_BOTTLE] - levelMl);
-  levelMl = cfg[CFG_BOTTLE];
-  addEvent(added, 0x01);
-  feedback(P_REFILL);
-  toast("Refilled");
+  float d = measureDistanceMm(5);
+  if (d < 0) { distMm = -1; stable = 0; return; }
+  distMm = d;
+  levelMl = constrain(volumeMl((float)cfg[CFG_DIAM], (float)cfg[CFG_EMPTY], d), 0.0f, 3000.0f);
+
+  stable = (lastDist > 0 && fabsf(d - lastDist) <= 3.0f) ? min<int>(stable + 1, 250) : 0;
+  lastDist = d;
+  if (stable < 3) return;
+
+  if (settledMl < 0) { settledMl = levelMl; return; }
+  float delta = levelMl - settledMl;
+  if (delta <= -20) {
+    int sip = (int)(-delta);
+    todayMl += sip;
+    lastDrinkMl = sip;
+    history[6] = todayMl;
+    addEvent(-sip, 0);
+    lastDrinkMs = now;
+    feedback(P_DRINK);
+    toast("Drink logged");
+    settledMl = levelMl;
+  } else if (delta >= 20) {
+    addEvent((int)delta, 0x01);
+    feedback(P_REFILL);
+    toast("Refilled");
+    settledMl = levelMl;
+  }
 }
 
 void activate(const Item& it) {
@@ -878,8 +994,6 @@ void activate(const Item& it) {
 void onHome(uint8_t b, Ev e) {
   if (e != EV_SHORT) return;
   if (b == B_OK) { screen = S_MENU; depth = 0; }
-  else if (b == B_UP) simulateDrink();
-  else if (b == B_DOWN) simulateRefill();
 }
 
 void onMenu(uint8_t b, Ev e) {
@@ -940,11 +1054,13 @@ void onCal(uint8_t b, Ev e) {
       calStep = 1;
       break;
     case 1:
-      calEmpty = readDistanceMm(false);
+      calEmpty = measureDistanceMm(9);
+      if (calEmpty < 0) { toast("Sensor error"); feedback(P_ERROR); break; }
       calStep = 2;
       break;
     case 2:
-      calFull = readDistanceMm(true);
+      calFull = measureDistanceMm(9);
+      if (calFull < 0) { toast("Sensor error"); feedback(P_ERROR); break; }
       if (calFull < MIN_RANGE_MM) { toast("Too close to sensor"); feedback(P_ERROR); break; }
       if (calEmpty - calFull < 20) { toast("Check readings"); calStep = 1; break; }
       calCapacity = volumeMl((float)calDiam, calEmpty, calFull);
@@ -984,11 +1100,15 @@ void handleEvent(uint8_t b, Ev e) {
 void setup() {
   Serial.begin(115200);
   for (auto& bt : buttons) pinMode(bt.pin, INPUT_PULLUP);
+  Serial.printf("[%lu ms] setup start\n", millis());
   loadCfg();
   feedbackInit();
+  Serial.printf("[%lu ms] cfg and feedback done\n", millis());
   u8g2.begin();
   u8g2.setBusClock(400000);
+  Serial.printf("[%lu ms] display done\n", millis());
   applyCfg();
+  sensorsInit();
   restoreClock();
   bleInit();
   lastActivity = millis();
@@ -1013,10 +1133,8 @@ void loop() {
     dirty = true;
   }
 
-  // simulated sensor values
-  tempC = 21.5f + 1.5f * sinf(now / 8000.0f);
-  tempMin = min(tempMin, tempC);
-  tempMax = max(tempMax, tempC);
+  tempTick(now);
+  levelTick(now);
 
   bleLoop(now);
   clockTick(now);

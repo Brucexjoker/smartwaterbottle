@@ -10,10 +10,10 @@ This file is the full project record: the problem statement, every design decisi
 
 | Area | State |
 |---|---|
-| Menu UI on the 0.91" OLED, 3 buttons | **Done and flashed** (simulated sensor values) |
+| Menu UI on the OLED, 3 buttons | **Done and flashed**. The layout was drawn for a 128x32 screen and now runs in the top half of a 128x64 one until it is redesigned |
 | Calibration flow (diameter + empty/full distance) | **Done and flashed** (simulated VL53 readings) |
-| Real VL53 level reading | Not started |
-| DS18B20 temperature | Not started |
+| VL53L0X distance and level, drink detection | **In the firmware and starting up correctly**; accuracy not yet checked against measured volumes (calibrate first) |
+| DS18B20 temperature | **Working** (tested on its own and in the firmware) |
 | Lid (hall sensor) detection and low-power sleep | Not started |
 | Event log | RAM buffer of 64 events works and syncs over BLE. **Saving it in flash: not started** |
 | BLE service (status, events, control) | **Done, flashed and tested** from a laptop (see [section 10](#10-ble-design)) |
@@ -98,7 +98,7 @@ The bottle is a **simple logger**. The phone stores the history and does the mat
 |---|---|---|
 | ESP32-S3 Super Mini | Controller with BLE and an onboard LiPo charger | Board and pinout images in `docs/` |
 | VL53L0X or VL53L1X (**model to be confirmed**) | Water level by distance | L0X reads reliably from about 3-4 cm, L1X from about 4 cm. The two use different libraries. |
-| **0.91" OLED, 128x32, SSD1306, I2C** | Display and menu | I2C address 0x3C. Uses the UNIVISION variant in U8g2 |
+| **0.96" OLED, 128x64, SSD1306, I2C** | Display and menu | I2C address 0x3C. The first display (0.91" 128x32) failed and was replaced. The menu layout still uses only the top 32 rows |
 | DS18B20 waterproof (stainless) probe | Water temperature | Food-safe stainless probe, 3.3 V powered (not parasitic) |
 | A3144 hall-effect sensor + magnet | Lid open/close detection | See [section 6](#6-hall-sensor-a3144-notes) |
 | **3 push buttons** | UP, DOWN, OK | Wired to GND with internal pull-ups |
@@ -137,10 +137,10 @@ Reference images: [docs/super-mini-board.png](docs/super-mini-board.png) and [do
 | **Vibration motor** | driver transistor base (through 1 kOhm) | **GPIO13** | new (firmware ready, not wired yet) |
 | **VL53** | VIN, GND | 3V3, GND | planned |
 | | SDA, SCL | GPIO9, GPIO8 (shared with the OLED) | planned |
-| | XSHUT (if present) | **GPIO7** | planned |
-| **DS18B20** | red (VDD) | 3V3 | planned |
+| | XSHUT (if present) | **GPIO4** | planned (not wired; the sensor works without it) |
+| **DS18B20** | red (VDD) | 3V3 | in use, working |
 | | black (GND) | GND | planned |
-| | yellow / white (DQ) | **GPIO4**, with a **4.7 kOhm** resistor to 3V3 | planned |
+| | yellow / white (DQ) | **GPIO7**, with a **4.7 kOhm** resistor to 3V3 | in use, working |
 | **A3144** | VCC (pin 1) | **GPIO5** (powered from a GPIO) | planned |
 | | GND (pin 2) | GND | planned |
 | | OUT (pin 3) | **GPIO6**, with a **10 kOhm** resistor to GPIO5 | planned |
@@ -187,8 +187,8 @@ GPIO2 ── 1 kOhm ── base    collector
                                                                    │
 GPIO9 (SDA) ───────────────── OLED SDA ─ VL53 SDA                  │
 GPIO8 (SCL) ───────────────── OLED SCL ─ VL53 SCL                  │
-GPIO7 ─────────────────────── VL53 XSHUT                           │
-GPIO4 ────────────────────────────────────────── DS18B20 yellow ───┘
+GPIO4 ─────────────────────── VL53 XSHUT                           │
+GPIO7 ────────────────────────────────────────── DS18B20 yellow ───┘
 
 GPIO5 ──┬── A3144 VCC          B+ ──┬── 470k ──┬── 470k ── GND
         10k                         │          │
