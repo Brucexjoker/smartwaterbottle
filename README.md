@@ -11,7 +11,7 @@ This file is the full project record: the problem statement, every design decisi
 | Area | State |
 |---|---|
 | Menu UI on the OLED, 3 buttons | **Done and flashed**, redesigned for the 128x64 display |
-| Calibration flow (diameter + empty/full distance) | **Done and flashed** (simulated VL53 readings) |
+| Calibration flow (diameter + empty/full distance) | **Done and flashed**, uses the live VL53L0X distance. Not yet checked against measured volumes |
 | VL53L0X distance and level, drink detection | **In the firmware and starting up correctly**; accuracy not yet checked against measured volumes (calibrate first) |
 | DS18B20 temperature | **Working** (tested on its own and in the firmware) |
 | Lid (hall sensor) detection and low-power sleep | Not started |
@@ -245,7 +245,7 @@ Source: [firmware/src/main.cpp](firmware/src/main.cpp), config: [firmware/platfo
 
 ### What exists today
 
-- A complete menu system on the 128x32 OLED, with all sensor values **simulated** (level, temperature, battery and history). See [section 9](#9-menu-and-buttons).
+- A complete menu system on the 128x64 OLED. The **level comes from the VL53L0X** and the **temperature from the DS18B20**. Only the battery percentage and the history before today are placeholders. See [section 9](#9-menu-and-buttons).
 - Three buttons with debounce and short/long-press detection.
 - Settings stored in flash (NVS) and restored on boot: daily goal, bottle size, units, display timeout, brightness, reminders, reminder interval, diameter, empty distance, full distance.
 - A calibration flow that computes the bottle capacity from the diameter and two distance readings.
@@ -253,7 +253,9 @@ Source: [firmware/src/main.cpp](firmware/src/main.cpp), config: [firmware/platfo
 - **Real BLE** with NimBLE: hold DOWN (or Menu > Bluetooth) to advertise as `SmartBottle-XXXX` for 60 s. The OLED shows `BT` while advertising and `BT*` when connected. Details in [section 10](#10-ble-design).
 - **Haptics and buzzer**: non-blocking patterns for a button click, a saved setting, BLE connect and disconnect, a drink, a refill, an error and a reminder. Sound and Haptics can be switched off separately in Menu > Alerts. A **drink reminder** fires every N minutes (the Reminders interval) since the last drink, only between 08:00 and 22:00 local time once the clock is known, and not once the daily goal is reached. It wakes the screen and shows "Time to drink!". Menu > Alerts > Test alert plays the reminder pattern on demand.
 - A **clock**: the phone sets the time (and timezone) on every connection, the bottle saves it to flash and restores it after a reset, shows it in Menu > Clock, and rolls "Today" over at local midnight. Details in [section 10](#the-clock).
-- An event log in a 64-entry RAM buffer: every simulated drink (UP on Home) or refill (DOWN on Home) adds an event, and the phone downloads and acknowledges them. It is lost on reboot until the flash log exists.
+- **Drink detection from the real level:** the level is read every 0.5 s while the display is on (every 2 s otherwise). Once the distance has been steady for about 1.5 s, a change of 20 ml or more against the last settled level is a drink (drop) or a refill (rise). Each one is logged as an event, and the phone downloads and acknowledges them. The log is a 64-entry buffer in RAM, lost on reboot until the flash log exists.
+- **Logging lock:** hold UP (or Menu > Lock logging) to pause drink and refill logging. The level still updates, nothing is recorded, a padlock shows on Home, and on unlock the current level becomes the new baseline. It releases by itself after Settings > Auto-unlock (default 10 minutes, 0 = never). Menu > Undo last drink reverses the latest drink with a correction event (flag 0x04). The phone can read the lock state (status flag bit 2) and set it (command 0x05).
+- **Key lock:** when the display turns off, the buttons lock, so a press in a bag does nothing. A press only lights the screen for about 2.5 s with "KEYS LOCKED". Hold OK for 2.5 s to unlock. Switch it off in Settings > Key lock, or engage it by hand with Menu > Lock keys now.
 - Serial log at 115200 baud: every button press prints a line like `button 0 short` (0 = UP, 1 = DOWN, 2 = OK), plus `BLE connected`, `BLE command 0x..` and `BLE disconnected`.
 - On a boot where a storage namespace does not exist yet, the serial log shows `nvs_open failed: NOT_FOUND`. This is harmless: the settings (or clock) storage is created on the first save.
 
@@ -279,12 +281,10 @@ Saving stores the diameter, empty distance and full distance, and sets **Bottle 
 
 The VL53 cannot measure the diameter, so it is entered by hand. Volume is `pi x (diameter / 2)^2 x (empty distance - current distance) / 1000` in ml. This assumes a **cylindrical** bottle. A tapered bottle would need a multi-point calibration (several known volumes).
 
-The VL53 readings are simulated for now (230 mm empty, 45 mm full). The only function to replace when the sensor is connected is `readDistanceMm()`.
+Calibration uses the live distance from the VL53L0X (a median of several readings), and shows it on screen while you measure. The level in ml is only correct after a calibration with the real bottle.
 
 ### What is planned
 
-- Real VL53 reading (median of several samples, short timing budget of about 20-33 ms, XSHUT for standby).
-- DS18B20 reading at 10-bit resolution.
 - Lid detection by duty-cycled A3144 polling in light sleep, then the settle delay and 1-2 readings.
 - Drink detection: a drop larger than about 20 ml between rests is a drink. A single drop larger than about 1 L is flagged for confirmation (spill or pour-out). A rise is a refill and resets the baseline.
 - Move the event log from RAM to a flash ring buffer (about 4,000 events, roughly 48 KB, weeks of data). The record is already in use over BLE:
@@ -359,7 +359,7 @@ Three buttons and a 128x64 OLED. Level and temperature come from the real sensor
 | Button | GPIO | Short press | Long press (about 0.6 s) |
 |---|---|---|---|
 | **UP** | 10 | Move up / increase a value | **Lock or unlock logging** (works on every screen) |
-| **DOWN** | 11 | Move down / decrease a value. On Home: simulate a refill | Start or stop Bluetooth advertising (disconnect if connected), works on every screen |
+| **DOWN** | 11 | Move down / decrease a value | Start or stop Bluetooth advertising (disconnect if connected), works on every screen |
 | **OK** | 12 | Select / save. On Home: open the menu | **Back** / cancel |
 
 **Key lock:** when the display turns off, the buttons lock, so a press in a bag or a pocket does nothing. A press only lights the screen for about 2.5 s with the text "KEYS LOCKED, hold OK to unlock". Hold **OK for 2.5 s** (a progress bar fills) to unlock, and the Home screen appears. It can be switched off in Settings (Key lock) and engaged by hand with Menu > Lock keys now. This is separate from *Lock logging*, which pauses drink logging.
@@ -588,7 +588,8 @@ Everything needed to continue on Windows 10 or 11.
    - **React Native:** install Node.js LTS, Android Studio and a JDK.
    - **iOS builds need a Mac.** You cannot build for iPhone on Windows. Decide early whether iOS is needed.
 10. **Test tools on Windows:** use **Chrome or Edge** for `tools/ble-test.html` (Firefox has no Web Bluetooth). For `ble_monitor.py`, install Python 3, then from the `tools` folder run `python -m venv venv`, `venv\Scripts\pip install bleak` and `venv\Scripts\python ble_monitor.py`. Recreate the venv, because the Linux one does not work on Windows.
-11. **Useful tools:** the **nRF Connect** phone app for testing BLE, a multimeter for the sleep-current measurement, and Windows Device Manager for the COM port.
+11. **Using the Arduino IDE instead of PlatformIO:** the full firmware was built and tested only with PlatformIO. To use the Arduino IDE for the wiring test (`firmware/arduino_sensor_test/arduino_sensor_test.ino`), install the libraries U8g2, VL53L0X (Pololu), OneWire and DallasTemperature, and set Board = ESP32S3 Dev Module, USB CDC On Boot = Enabled, Flash Size = 4MB. For the full firmware in the Arduino IDE you would also need esp32 board package **2.0.17** (3.x removed the LEDC calls used by the buzzer) and NimBLE-Arduino **1.4.3** (2.x has a different API), and the code must go in a `.cpp` tab next to an empty `.ino`, because the IDE's automatic function declarations break the custom types. Close the Arduino IDE's Serial Monitor before uploading from PlatformIO, since it holds the port.
+12. **Useful tools:** the **nRF Connect** phone app for testing BLE, a multimeter for the sleep-current measurement, and Windows Device Manager for the COM port.
 
 ## 15. Build and test order
 
@@ -667,7 +668,8 @@ smart waterbottle/
 │   └── super-mini-pinout.webp   pinout reference
 ├── firmware/              PlatformIO project for the ESP32-S3
 │   ├── platformio.ini
-│   ├── src/main.cpp             menu UI, calibration, BLE, clock, alerts, simulated data
+│   ├── src/main.cpp             menu UI, calibration, sensors, BLE, clock, alerts, logging lock, key lock
+│   ├── arduino_sensor_test/     Arduino IDE sketch: OLED + VL53L0X + DS18B20 wiring test (prints to the screen and the serial monitor)
 │   └── test_sketches/           standalone hardware tests, each with its own PlatformIO env
 │       ├── oled_test.cpp            `pio run -e oled-test -t upload`: I2C scan and display tests
 │       ├── motor_test.cpp           `pio run -e motor-test -t upload`: GPIO13 on 10 s / off 10 s
