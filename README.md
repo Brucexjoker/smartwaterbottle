@@ -358,7 +358,7 @@ Three buttons and a 128x64 OLED. Level and temperature come from the real sensor
 
 | Button | GPIO | Short press | Long press (about 0.6 s) |
 |---|---|---|---|
-| **UP** | 10 | Move up / increase a value. On Home: simulate a drink of 250 ml | none |
+| **UP** | 10 | Move up / increase a value | **Lock or unlock logging** (works on every screen) |
 | **DOWN** | 11 | Move down / decrease a value. On Home: simulate a refill | Start or stop Bluetooth advertising (disconnect if connected), works on every screen |
 | **OK** | 12 | Select / save. On Home: open the menu | **Back** / cancel |
 
@@ -395,6 +395,8 @@ Every screen has a title bar with a rule under it, except Home.
 Home (level, temperature, battery, today's intake, BT icon)
  └─ Menu (OK from Home)
      ├─ Today        intake / goal, last drink
+     ├─ Lock logging on / off: pauses drink and refill logging
+     ├─ Undo last drink   reverses the most recent drink with a correction event
      ├─ History      7-day bar chart
      ├─ Temperature  current, min / max
      ├─ Goal         edit daily goal
@@ -412,7 +414,8 @@ Home (level, temperature, battery, today's intake, BT icon)
      │    ├─ Diameter     edit
      │    ├─ Units        ml / C  or  oz / F
      │    ├─ Timeout      display timeout
-     │    └─ Brightness   live preview
+     │    ├─ Brightness   live preview
+     │    └─ Auto-unlock  minutes until the lock releases by itself (0 = never)
      ├─ Clock        local time, date, timezone, synced / approx / not set
      └─ About        firmware version, battery voltage, free heap
 ```
@@ -452,9 +455,9 @@ All UUIDs share the base `b07e1000-5a1c-4d6e-9a53-0b0771e0000N`:
 
 All numbers are little-endian.
 
-**Status packet (10 bytes):** `level_ml u16 | temp_x100 i16 | battery_pct u8 | today_ml u16 | goal_ml u16 | flags u8`. Flags: bit0 = the phone has set the clock since boot, bit1 = a resync is due (never synced since boot, or more than 24 h ago).
+**Status packet (10 bytes):** `level_ml u16 | temp_x100 i16 | battery_pct u8 | today_ml u16 | goal_ml u16 | flags u8`. Flags: bit0 = the phone has set the clock since boot, bit1 = a resync is due, bit2 = logging is locked (never synced since boot, or more than 24 h ago).
 
-**Event packet (12 bytes):** `ts u32 | level_ml u16 | delta_ml i16 | temp_x100 i16 | flags u8 | seq u8`. Flags: bit0 = refill, bit6 = time is approximate (restored from flash), bit7 = clock not set (`ts` is seconds since boot). `delta_ml` is negative for a drink and positive for a refill.
+**Event packet (12 bytes):** `ts u32 | level_ml u16 | delta_ml i16 | temp_x100 i16 | flags u8 | seq u8`. Flags: bit0 = refill, bit2 = correction (a positive change that reverses an undone drink, not a refill), bit6 = time is approximate (restored from flash), bit7 = clock not set (`ts` is seconds since boot). `delta_ml` is negative for a drink and positive for a refill.
 
 **Control commands:**
 
@@ -464,6 +467,7 @@ All numbers are little-endian.
 | `0x02` | `u8 seq` | Acknowledge events up to and including this sequence number (the bottle frees them) |
 | `0x03` | none | Send all unacknowledged events, then the `0x00` end marker |
 | `0x04` | `u16 goal_ml` | Set the daily goal (500-5000) |
+| `0x05` | `u8` (1 = lock, 0 = unlock) | Lock or unlock drink and refill logging |
 
 Client flow: connect, subscribe to Status and Events, write `0x01` (time), write `0x03` (sync), collect events until the 1-byte marker arrives, write `0x02` with the last sequence number.
 

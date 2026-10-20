@@ -4,6 +4,7 @@
 //
 // Buttons (to GND, internal pull-ups):
 //   GPIO10 = UP    short: up / +value
+//                  long : lock or unlock logging (pauses drink and refill logging)
 //   GPIO11 = DOWN  short: down / -value
 //                  long : start or stop Bluetooth (works on every screen)
 //   GPIO12 = OK    short: select / save      (Home: open menu)
@@ -73,7 +74,7 @@ enum { B_UP = 0, B_DOWN = 1, B_OK = 2 };
 // ---------- Settings (stored in flash) ----------
 enum Cfg : uint8_t {
   CFG_GOAL, CFG_BOTTLE, CFG_UNITS, CFG_TIMEOUT, CFG_BRIGHT, CFG_REMIND, CFG_INTERVAL,
-  CFG_DIAM, CFG_EMPTY, CFG_FULL, CFG_SOUND, CFG_HAPTIC, CFG_COUNT
+  CFG_DIAM, CFG_EMPTY, CFG_FULL, CFG_SOUND, CFG_HAPTIC, CFG_LOCKMIN, CFG_COUNT
 };
 
 struct Setting { const char* key; const char* name; int32_t def, mn, mx, step; };
@@ -91,6 +92,7 @@ const Setting settings[CFG_COUNT] = {
   {"full",     "Full distance",     45,   30,  400,   1},  // sensor to full-line water, mm
   {"sound",    "Sound",              1,    0,    1,   1},
   {"haptic",   "Haptics",            1,    0,    1,   1},
+  {"lockmin",  "Auto-unlock",       10,    0,   60,   5},  // minutes, 0 = never
 };
 
 int32_t cfg[CFG_COUNT];
@@ -293,6 +295,7 @@ void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
     case CFG_SOUND:
     case CFG_HAPTIC:   snprintf(b, n, "%s", v ? "ON" : "OFF"); break;
     case CFG_INTERVAL: snprintf(b, n, "%ld min", (long)v); break;
+    case CFG_LOCKMIN:  if (v) snprintf(b, n, "%ld min", (long)v); else snprintf(b, n, "never"); break;
     case CFG_DIAM:
     case CFG_EMPTY:
     case CFG_FULL:     snprintf(b, n, "%ld mm", (long)v); break;
@@ -303,6 +306,7 @@ void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
 // ---------- Menu model ----------
 enum Screen : uint8_t { S_HOME, S_MENU, S_TODAY, S_HISTORY, S_TEMP, S_EDIT, S_BT, S_CAL, S_ABOUT, S_CLOCK, S_SENSORS };
 enum Kind : uint8_t { K_SUBMENU, K_SCREEN, K_EDIT, K_TOGGLE, K_ACTION };
+enum Act : uint8_t { A_TEST_ALERT, A_TOGGLE_LOCK, A_UNDO };
 enum MenuId : uint8_t { M_MAIN, M_REMIND, M_SETTINGS, M_ALERTS };
 
 struct Item { const char* label; Kind kind; uint8_t arg; };
@@ -310,6 +314,8 @@ struct Menu { const char* title; const Item* items; uint8_t count; };
 
 const Item mainItems[] = {
   {"Today",       K_SCREEN,  S_TODAY},
+  {"Lock logging", K_ACTION, A_TOGGLE_LOCK},
+  {"Undo last drink", K_ACTION, A_UNDO},
   {"History",     K_SCREEN,  S_HISTORY},
   {"Temperature", K_SCREEN,  S_TEMP},
   {"Goal",        K_EDIT,    CFG_GOAL},
@@ -332,11 +338,12 @@ const Item settingsItems[] = {
   {"Units",       K_TOGGLE, CFG_UNITS},
   {"Timeout",     K_EDIT,   CFG_TIMEOUT},
   {"Brightness",  K_EDIT,   CFG_BRIGHT},
+  {"Auto-unlock", K_EDIT,   CFG_LOCKMIN},
 };
 const Item alertsItems[] = {
   {"Sound (buzzer)", K_TOGGLE, CFG_SOUND},
   {"Haptics",        K_TOGGLE, CFG_HAPTIC},
-  {"Test alert",     K_ACTION, P_REMIND},
+  {"Test alert",     K_ACTION, A_TEST_ALERT},
 };
 
 const Menu menus[] = {
@@ -372,6 +379,29 @@ void toast(const char* msg) {
 void goHome() {
   screen = S_HOME;
   depth = 0;
+}
+
+// ---------- Logging lock ----------
+// While locked the bottle still measures and shows the level, but it records no drinks or
+// refills, so pouring water out, cleaning or passing the bottle on cannot create wrong entries.
+// On unlock the level at that moment becomes the new baseline.
+bool logLocked = false;
+uint32_t lockedAt = 0;
+
+void setLock(bool on) {
+  if (on == logLocked) return;
+  logLocked = on;
+  lockedAt = millis();
+  toast(on ? "Logging locked" : "Logging unlocked");
+  feedback(on ? P_OK : P_DISCONNECT);
+}
+
+// Once a second: unlock by itself after the Auto-unlock time, so it cannot stay locked by accident.
+void lockTick(uint32_t now) {
+  static uint32_t last = 0;
+  if (now - last < 1000) return;
+  last = now;
+  if (logLocked && cfg[CFG_LOCKMIN] > 0 && now - lockedAt >= (uint32_t)cfg[CFG_LOCKMIN] * 60000UL) setLock(false);
 }
 
 // ---------- BLE ----------
@@ -516,7 +546,7 @@ class ControlCb : public NimBLECharacteristicCallbacks {
 
 void bleUpdateStatus(bool notify) {
   StatusPkt p{(uint16_t)levelMl, tempValid ? (int16_t)(tempC * 100) : (int16_t)-32768, (uint8_t)battPct,
-              (uint16_t)todayMl, (uint16_t)cfg[CFG_GOAL], (uint8_t)((timeSet ? 1 : 0) | (clockNeedsSync() ? 2 : 0))};
+              (uint16_t)todayMl, (uint16_t)cfg[CFG_GOAL], (uint8_t)((timeSet ? 1 : 0) | (clockNeedsSync() ? 2 : 0) | (logLocked ? 4 : 0))};
   chStatus->setValue((uint8_t*)&p, sizeof p);
   if (notify) chStatus->notify();
 }
@@ -594,6 +624,9 @@ void bleHandleCommand() {
       syncing = true;
       syncIdx = evAcked;
       break;
+    case 0x05:  // lock (1) or unlock (0) logging
+      if (cmdLen >= 2) setLock(cmdBuf[1] != 0);
+      break;
     case 0x04:
       if (cmdLen >= 3) {
         uint16_t g;
@@ -612,7 +645,7 @@ void reminderTick(uint32_t now) {
   static uint32_t last = 0;
   if (now - last < 1000) return;
   last = now;
-  if (!cfg[CFG_REMIND] || todayMl >= cfg[CFG_GOAL]) return;
+  if (!cfg[CFG_REMIND] || logLocked || todayMl >= cfg[CFG_GOAL]) return;
   if (hasTime()) {
     uint32_t hour = (localUnix() % 86400) / 3600;
     if (hour < 8 || hour >= 22) return;
@@ -717,6 +750,10 @@ void drawHome() {
     u8g2.drawFrame(52, 0, 16, 11);
     u8g2.drawStr(54, 9, "BT");
   }
+  if (logLocked) {  // padlock
+    u8g2.drawRFrame(74, 0, 7, 8, 2);
+    u8g2.drawBox(72, 5, 11, 7);
+  }
   snprintf(b, sizeof b, "%d%%", battPct);
   drawRight(104, 9, b);
   drawBattery(108, 1, battPct);
@@ -735,7 +772,8 @@ void drawHome() {
 
   u8g2.setFont(u8g2_font_5x7_tf);
   fmtVol((float)cfg[CFG_BOTTLE], g, sizeof g);
-  snprintf(b, sizeof b, "%d%% of %s", levelPct, g);
+  if (logLocked) snprintf(b, sizeof b, "LOCKED: not logging");
+  else snprintf(b, sizeof b, "%d%% of %s", levelPct, g);
   u8g2.drawStr(0, 49, b);
 
   // today's intake against the goal
@@ -766,6 +804,7 @@ void drawMenu() {
     u8g2.drawStr(4, y, m.items[i].label);
     const Item& it = m.items[i];
     char v[20] = ">";
+    if (it.kind == K_ACTION && it.arg == A_TOGGLE_LOCK) snprintf(v, sizeof v, "%s", logLocked ? "ON" : "OFF");
     if (it.kind == K_EDIT || it.kind == K_TOGGLE) fmtValue(it.arg, cfg[it.arg], v, sizeof v);
     drawRight(xr, y, v);
     u8g2.setDrawColor(1);
@@ -1020,9 +1059,11 @@ void render() {
 // When the distance has been steady for about 1.5 s the level counts as settled, and a change of
 // 20 ml or more against the last settled level is a drink (drop) or a refill (rise).
 // Once the lid sensor exists, this will run only after the lid closes.
+float settledMl = -1;  // last settled level; -1 = take the next settled level as the baseline
+
 void levelTick(uint32_t now) {
   static uint32_t last = 0;
-  static float lastDist = -1, settledMl = -1;
+  static float lastDist = -1;
   static uint8_t stable = 0;
   if (now - last < (displayOn ? 500UL : 2000UL)) return;
   last = now;
@@ -1034,6 +1075,7 @@ void levelTick(uint32_t now) {
 
   stable = (lastDist > 0 && fabsf(d - lastDist) <= 3.0f) ? min<int>(stable + 1, 250) : 0;
   lastDist = d;
+  if (logLocked) { settledMl = -1; return; }  // locked: show the level, record nothing
   if (stable < 3) return;
 
   if (settledMl < 0) { settledMl = levelMl; return; }
@@ -1054,6 +1096,18 @@ void levelTick(uint32_t now) {
     toast("Refilled");
     settledMl = levelMl;
   }
+}
+
+// Reverse the most recent drink. The log is never edited: a correction event (flag 0x04, positive
+// change) is added, so a phone that already synced stays consistent.
+void undoLastDrink() {
+  if (lastDrinkMl <= 0 || todayMl < lastDrinkMl) { toast("Nothing to undo"); feedback(P_ERROR); return; }
+  todayMl -= lastDrinkMl;
+  history[6] = todayMl;
+  addEvent(lastDrinkMl, 0x04);
+  lastDrinkMl = 0;
+  toast("Drink undone");
+  feedback(P_OK);
 }
 
 void activate(const Item& it) {
@@ -1077,7 +1131,9 @@ void activate(const Item& it) {
       applyCfg();
       break;
     case K_ACTION:
-      feedback((Pat)it.arg);
+      if (it.arg == A_TEST_ALERT) feedback(P_REMIND);
+      else if (it.arg == A_TOGGLE_LOCK) setLock(!logLocked);
+      else if (it.arg == A_UNDO) undoLastDrink();
       break;
   }
 }
@@ -1177,6 +1233,7 @@ void handleEvent(uint8_t b, Ev e) {
   Serial.printf("button %u %s\n", b, e == EV_LONG ? "long" : "short");
 
   if (b == B_DOWN && e == EV_LONG) { toggleBle(); return; }  // BLE shortcut
+  if (b == B_UP && e == EV_LONG) { setLock(!logLocked); return; }  // lock shortcut
 
   switch (screen) {
     case S_HOME:    onHome(b, e); break;
@@ -1231,6 +1288,7 @@ void loop() {
   bleLoop(now);
   clockTick(now);
   reminderTick(now);
+  lockTick(now);
   feedbackTick(now);
 
   // display timeout
