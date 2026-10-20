@@ -362,7 +362,7 @@ Three buttons and a 128x64 OLED. Level and temperature come from the real sensor
 | **DOWN** | 11 | Move down / decrease a value. On Home: simulate a refill | Start or stop Bluetooth advertising (disconnect if connected), works on every screen |
 | **OK** | 12 | Select / save. On Home: open the menu | **Back** / cancel |
 
-**Key lock:** when the display turns off, the buttons lock, so a press in a bag or a pocket does nothing. A press only lights the screen for about 2.5 s with the text "KEYS LOCKED, hold OK to unlock". Hold **OK for 1.5 s** (a progress bar fills) to unlock, and the Home screen appears. It can be switched off in Settings (Key lock) and engaged by hand with Menu > Lock keys now. This is separate from *Lock logging*, which pauses drink logging.
+**Key lock:** when the display turns off, the buttons lock, so a press in a bag or a pocket does nothing. A press only lights the screen for about 2.5 s with the text "KEYS LOCKED, hold OK to unlock". Hold **OK for 2.5 s** (a progress bar fills) to unlock, and the Home screen appears. It can be switched off in Settings (Key lock) and engaged by hand with Menu > Lock keys now. This is separate from *Lock logging*, which pauses drink logging.
 
 There is no dedicated Back button. **Back is a long press on OK.** Timings: debounce 30 ms, long press 600 ms. The first press after the display sleeps only wakes it.
 

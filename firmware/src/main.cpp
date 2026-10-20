@@ -10,7 +10,7 @@
 //   GPIO12 = OK    short: select / save      (Home: open menu)
 //                  long : back / cancel
 // When the display turns off the keys lock (setting Key lock). While locked, a press only shows
-// the unlock hint; hold OK for 1.5 s to unlock.
+// the unlock hint; hold OK for 2.5 s to unlock.
 
 #include <Arduino.h>
 #include <U8g2lib.h>
@@ -413,7 +413,7 @@ void lockTick(uint32_t now) {
 // ---------- Key lock ----------
 // When the display turns off the buttons lock, so a press in a bag or a pocket does nothing.
 // A press only lights the screen for a moment with a hint; holding OK for UNLOCK_HOLD_MS unlocks.
-constexpr uint32_t UNLOCK_HOLD_MS = 1500;
+constexpr uint32_t UNLOCK_HOLD_MS = 2500;
 constexpr uint32_t LOCKED_SCREEN_MS = 2500;  // how long the screen stays on after a press while locked
 bool keysLocked = false;
 
