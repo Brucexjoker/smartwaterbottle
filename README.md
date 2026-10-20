@@ -362,6 +362,8 @@ Three buttons and a 128x64 OLED. Level and temperature come from the real sensor
 | **DOWN** | 11 | Move down / decrease a value. On Home: simulate a refill | Start or stop Bluetooth advertising (disconnect if connected), works on every screen |
 | **OK** | 12 | Select / save. On Home: open the menu | **Back** / cancel |
 
+**Key lock:** when the display turns off, the buttons lock, so a press in a bag or a pocket does nothing. A press only lights the screen for about 2.5 s with the text "KEYS LOCKED, hold OK to unlock". Hold **OK for 1.5 s** (a progress bar fills) to unlock, and the Home screen appears. It can be switched off in Settings (Key lock) and engaged by hand with Menu > Lock keys now. This is separate from *Lock logging*, which pauses drink logging.
+
 There is no dedicated Back button. **Back is a long press on OK.** Timings: debounce 30 ms, long press 600 ms. The first press after the display sleeps only wakes it.
 
 | Where you are | OK short press | OK long press |
@@ -397,6 +399,7 @@ Home (level, temperature, battery, today's intake, BT icon)
      ├─ Today        intake / goal, last drink
      ├─ Lock logging on / off: pauses drink and refill logging
      ├─ Undo last drink   reverses the most recent drink with a correction event
+     ├─ Lock keys now     turns the display off and locks the buttons
      ├─ History      7-day bar chart
      ├─ Temperature  current, min / max
      ├─ Goal         edit daily goal
@@ -415,7 +418,8 @@ Home (level, temperature, battery, today's intake, BT icon)
      │    ├─ Units        ml / C  or  oz / F
      │    ├─ Timeout      display timeout
      │    ├─ Brightness   live preview
-     │    └─ Auto-unlock  minutes until the lock releases by itself (0 = never)
+     │    ├─ Auto-unlock  minutes until the logging lock releases by itself (0 = never)
+     │    └─ Key lock     on / off: lock the buttons when the display turns off
      ├─ Clock        local time, date, timezone, synced / approx / not set
      └─ About        firmware version, battery voltage, free heap
 ```

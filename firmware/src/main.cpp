@@ -9,6 +9,8 @@
 //                  long : start or stop Bluetooth (works on every screen)
 //   GPIO12 = OK    short: select / save      (Home: open menu)
 //                  long : back / cancel
+// When the display turns off the keys lock (setting Key lock). While locked, a press only shows
+// the unlock hint; hold OK for 1.5 s to unlock.
 
 #include <Arduino.h>
 #include <U8g2lib.h>
@@ -74,7 +76,7 @@ enum { B_UP = 0, B_DOWN = 1, B_OK = 2 };
 // ---------- Settings (stored in flash) ----------
 enum Cfg : uint8_t {
   CFG_GOAL, CFG_BOTTLE, CFG_UNITS, CFG_TIMEOUT, CFG_BRIGHT, CFG_REMIND, CFG_INTERVAL,
-  CFG_DIAM, CFG_EMPTY, CFG_FULL, CFG_SOUND, CFG_HAPTIC, CFG_LOCKMIN, CFG_COUNT
+  CFG_DIAM, CFG_EMPTY, CFG_FULL, CFG_SOUND, CFG_HAPTIC, CFG_LOCKMIN, CFG_KEYLOCK, CFG_COUNT
 };
 
 struct Setting { const char* key; const char* name; int32_t def, mn, mx, step; };
@@ -93,6 +95,7 @@ const Setting settings[CFG_COUNT] = {
   {"sound",    "Sound",              1,    0,    1,   1},
   {"haptic",   "Haptics",            1,    0,    1,   1},
   {"lockmin",  "Auto-unlock",       10,    0,   60,   5},  // minutes, 0 = never
+  {"keylock",  "Key lock",           1,    0,    1,   1},  // lock the buttons when the display turns off
 };
 
 int32_t cfg[CFG_COUNT];
@@ -293,7 +296,8 @@ void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
     case CFG_BRIGHT:   snprintf(b, n, "%ld%%", (long)v); break;
     case CFG_REMIND:
     case CFG_SOUND:
-    case CFG_HAPTIC:   snprintf(b, n, "%s", v ? "ON" : "OFF"); break;
+    case CFG_HAPTIC:
+    case CFG_KEYLOCK:  snprintf(b, n, "%s", v ? "ON" : "OFF"); break;
     case CFG_INTERVAL: snprintf(b, n, "%ld min", (long)v); break;
     case CFG_LOCKMIN:  if (v) snprintf(b, n, "%ld min", (long)v); else snprintf(b, n, "never"); break;
     case CFG_DIAM:
@@ -306,7 +310,7 @@ void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
 // ---------- Menu model ----------
 enum Screen : uint8_t { S_HOME, S_MENU, S_TODAY, S_HISTORY, S_TEMP, S_EDIT, S_BT, S_CAL, S_ABOUT, S_CLOCK, S_SENSORS };
 enum Kind : uint8_t { K_SUBMENU, K_SCREEN, K_EDIT, K_TOGGLE, K_ACTION };
-enum Act : uint8_t { A_TEST_ALERT, A_TOGGLE_LOCK, A_UNDO };
+enum Act : uint8_t { A_TEST_ALERT, A_TOGGLE_LOCK, A_UNDO, A_LOCK_KEYS };
 enum MenuId : uint8_t { M_MAIN, M_REMIND, M_SETTINGS, M_ALERTS };
 
 struct Item { const char* label; Kind kind; uint8_t arg; };
@@ -316,6 +320,7 @@ const Item mainItems[] = {
   {"Today",       K_SCREEN,  S_TODAY},
   {"Lock logging", K_ACTION, A_TOGGLE_LOCK},
   {"Undo last drink", K_ACTION, A_UNDO},
+  {"Lock keys now", K_ACTION, A_LOCK_KEYS},
   {"History",     K_SCREEN,  S_HISTORY},
   {"Temperature", K_SCREEN,  S_TEMP},
   {"Goal",        K_EDIT,    CFG_GOAL},
@@ -339,6 +344,7 @@ const Item settingsItems[] = {
   {"Timeout",     K_EDIT,   CFG_TIMEOUT},
   {"Brightness",  K_EDIT,   CFG_BRIGHT},
   {"Auto-unlock", K_EDIT,   CFG_LOCKMIN},
+  {"Key lock",    K_TOGGLE, CFG_KEYLOCK},
 };
 const Item alertsItems[] = {
   {"Sound (buzzer)", K_TOGGLE, CFG_SOUND},
@@ -403,6 +409,13 @@ void lockTick(uint32_t now) {
   last = now;
   if (logLocked && cfg[CFG_LOCKMIN] > 0 && now - lockedAt >= (uint32_t)cfg[CFG_LOCKMIN] * 60000UL) setLock(false);
 }
+
+// ---------- Key lock ----------
+// When the display turns off the buttons lock, so a press in a bag or a pocket does nothing.
+// A press only lights the screen for a moment with a hint; holding OK for UNLOCK_HOLD_MS unlocks.
+constexpr uint32_t UNLOCK_HOLD_MS = 1500;
+constexpr uint32_t LOCKED_SCREEN_MS = 2500;  // how long the screen stays on after a press while locked
+bool keysLocked = false;
 
 // ---------- BLE ----------
 // GATT service (see README section 10 for the protocol):
@@ -1024,11 +1037,30 @@ void drawClock() {
   drawRight(SW - 2, 63, b);
 }
 
+void drawKeyLock() {
+  u8g2.setFont(u8g2_font_6x10_tf);
+  drawCenter(10, "KEYS LOCKED");
+  u8g2.drawRFrame(54, 16, 20, 18, 7);   // shackle
+  u8g2.drawBox(48, 26, 32, 20);         // body
+  u8g2.setDrawColor(0);
+  u8g2.drawDisc(64, 34, 3);             // keyhole
+  u8g2.drawBox(63, 34, 3, 8);
+  u8g2.setDrawColor(1);
+  Button& ok = buttons[B_OK];
+  if (ok.stable) {                      // progress while OK is held
+    drawBar(8, 50, 112, 6, (int)((millis() - ok.downAt) * 100UL / UNLOCK_HOLD_MS));
+  } else {
+    drawCenter(58, "hold OK to unlock");
+  }
+}
+
 void render() {
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_6x10_tf);
   u8g2.setDrawColor(1);
-  switch (screen) {
+  if (keysLocked && millis() >= toastUntil) {
+    drawKeyLock();
+  } else switch (screen) {
     case S_HOME:    drawHome(); break;
     case S_MENU:    drawMenu(); break;
     case S_TODAY:   drawToday(); break;
@@ -1134,6 +1166,7 @@ void activate(const Item& it) {
       if (it.arg == A_TEST_ALERT) feedback(P_REMIND);
       else if (it.arg == A_TOGGLE_LOCK) setLock(!logLocked);
       else if (it.arg == A_UNDO) undoLastDrink();
+      else if (it.arg == A_LOCK_KEYS) { keysLocked = true; displayOn = false; u8g2.setPowerSave(1); goHome(); }
       break;
   }
 }
@@ -1264,11 +1297,26 @@ void setup() {
   Serial.println("menu test ready");
 }
 
+void unlockKeys(uint32_t now) {
+  keysLocked = false;
+  buttons[B_OK].longFired = true;  // the release of OK must not count as a press
+  u8g2.setPowerSave(0);
+  displayOn = true;
+  lastActivity = now;
+  goHome();
+  toast("Keys unlocked");
+  feedback(P_OK);
+  dirty = true;
+}
+
 void loop() {
   uint32_t now = millis();
 
+  bool anyDown = false;
   for (uint8_t i = 0; i < 3; i++) {
     Ev e = buttons[i].update(now);
+    anyDown = anyDown || buttons[i].stable;
+    if (keysLocked) continue;  // locked: presses do nothing (see below)
     if (e == EV_NONE) continue;
     lastActivity = now;
     if (!displayOn) {  // first press only wakes the display
@@ -1282,6 +1330,15 @@ void loop() {
     dirty = true;
   }
 
+  if (keysLocked) {
+    if (anyDown) {  // a press lights the screen briefly with the unlock hint
+      if (!displayOn) { u8g2.setPowerSave(0); displayOn = true; }
+      lastActivity = now;
+      dirty = true;
+    }
+    if (buttons[B_OK].stable && now - buttons[B_OK].downAt >= UNLOCK_HOLD_MS) unlockKeys(now);
+  }
+
   tempTick(now);
   levelTick(now);
 
@@ -1291,11 +1348,13 @@ void loop() {
   lockTick(now);
   feedbackTick(now);
 
-  // display timeout
-  if (displayOn && now - lastActivity > (uint32_t)cfg[CFG_TIMEOUT] * 1000UL) {
+  // display timeout (short while the keys are locked)
+  uint32_t timeoutMs = keysLocked ? LOCKED_SCREEN_MS : (uint32_t)cfg[CFG_TIMEOUT] * 1000UL;
+  if (displayOn && now - lastActivity > timeoutMs) {
     displayOn = false;
     u8g2.setPowerSave(1);
     goHome();
+    if (cfg[CFG_KEYLOCK]) keysLocked = true;  // lock the buttons whenever the display goes off
   }
 
   if (displayOn && (dirty || now - lastDraw >= REFRESH_MS)) {
