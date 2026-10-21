@@ -5,7 +5,7 @@
 // Wiring
 //   OLED   VCC -> 3V3   GND -> GND   SDA -> GPIO9   SCL -> GPIO8
 //   VL53L0X VIN -> 3V3  GND -> GND   SDA -> GPIO9   SCL -> GPIO8   (same two wires as the OLED)
-//   DS18B20 red (VDD) -> 3V3, black (GND) -> GND, yellow/white (data) -> GPIO1,
+//   DS18B20 red (VDD) -> 3V3, black (GND) -> GND, yellow/white (data) -> GPIO7,
 //           and a 4.7 kOhm resistor between the data wire and 3V3
 //
 // Arduino IDE settings
@@ -28,7 +28,7 @@
 
 const int PIN_SDA = 9;
 const int PIN_SCL = 8;
-const int PIN_ONEWIRE = 1;
+const int PIN_ONEWIRE = 7;
 
 // 0.91" 128x32 OLED. R2 = rotated 180 degrees (use U8G2_R0 if your screen is upside down).
 U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R2, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
