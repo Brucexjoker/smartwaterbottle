@@ -459,9 +459,9 @@ All UUIDs share the base `b07e1000-5a1c-4d6e-9a53-0b0771e0000N`:
 
 All numbers are little-endian.
 
-**Status packet (10 bytes):** `level_ml u16 | temp_x100 i16 | battery_pct u8 | today_ml u16 | goal_ml u16 | flags u8`. Flags: bit0 = the phone has set the clock since boot, bit1 = a resync is due, bit2 = logging is locked (never synced since boot, or more than 24 h ago).
+**Status packet (10 bytes):** `level_ml u16 | temp_x100 i16 | battery_pct u8 | today_ml u16 | goal_ml u16 | flags u8`. `temp_x100` is the temperature in hundredths of a degree C, and **-32768 means "no reading"** (probe missing), which an app should show as "--". Flags: bit0 = the phone has set the clock since boot, bit1 = a resync is due, bit2 = logging is locked (never synced since boot, or more than 24 h ago).
 
-**Event packet (12 bytes):** `ts u32 | level_ml u16 | delta_ml i16 | temp_x100 i16 | flags u8 | seq u8`. Flags: bit0 = refill, bit2 = correction (a positive change that reverses an undone drink, not a refill), bit6 = time is approximate (restored from flash), bit7 = clock not set (`ts` is seconds since boot). `delta_ml` is negative for a drink and positive for a refill.
+**Event packet (12 bytes):** `ts u32 | level_ml u16 | delta_ml i16 | temp_x100 i16 | flags u8 | seq u8`. `temp_x100` is -32768 when there was no reading. Flags: bit0 = refill, bit2 = correction (a positive change that reverses an undone drink, not a refill), bit6 = time is approximate (restored from flash), bit7 = clock not set (`ts` is seconds since boot). `delta_ml` is negative for a drink and positive for a refill.
 
 **Control commands:**
 
