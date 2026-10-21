@@ -513,6 +513,8 @@ From a laptop, with a Python BLE client: the first read returns 10 bytes, status
 
 ## 11. Phone app and data
 
+**Building the app? Start with [app/README.md](app/README.md).** It is a self-contained guide with the Bluetooth protocol, the sync procedure, the rules for turning events into intake, sample code and test vectors.
+
 - **Framework:** Flutter (`flutter_reactive_ble` or `flutter_blue_plus`) or React Native (`react-native-ble-plx`), both cross-platform. Android-only Kotlin is also fine. Which one to use is still open.
 - **Local database:** SQLite (Drift for Flutter, Room for Android). Tables: `events`, `user_profile`, `daily_summary`.
 - **Background sync:** Android foreground service, or iOS CoreBluetooth background mode, so the app connects to the bottle after it is closed.
@@ -677,5 +679,6 @@ smart waterbottle/
 ├── tools/                 BLE test tools
 │   ├── ble-test.html            Web Bluetooth test page (Chrome / Edge)
 │   └── ble_monitor.py           command-line monitor (needs `pip install bleak`)
-└── app/                   phone app (to be created)
+└── app/
+    └── README.md              developer guide for the phone app (Bluetooth protocol, sync procedure, data rules). The app code goes here
 ```
