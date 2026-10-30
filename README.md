@@ -253,7 +253,7 @@ Source: [firmware/src/main.cpp](firmware/src/main.cpp), config: [firmware/platfo
 - **Real BLE** with NimBLE: hold DOWN (or Menu > Bluetooth) to advertise as `SmartBottle-XXXX` for 60 s. The OLED shows `BT` while advertising and `BT*` when connected. Details in [section 10](#10-ble-design).
 - **Haptics and buzzer**: non-blocking patterns for a button click, a saved setting, BLE connect and disconnect, a drink, a refill, an error and a reminder. Sound and Haptics can be switched off separately in Menu > Alerts. A **drink reminder** fires every N minutes (the Reminders interval) since the last drink, only between 08:00 and 22:00 local time once the clock is known, and not once the daily goal is reached. It wakes the screen and shows "Time to drink!". Menu > Alerts > Test alert plays the reminder pattern on demand.
 - A **clock**: the phone sets the time (and timezone) on every connection, the bottle saves it to flash and restores it after a reset, shows it in Menu > Clock, and rolls "Today" over at local midnight. Details in [section 10](#the-clock).
-- **Drink detection from the real level:** the level is read every 0.5 s while the display is on (every 2 s otherwise). Once the distance has been steady for about 1.5 s, a change of 20 ml or more against the last settled level is a drink (drop) or a refill (rise). Each one is logged as an event, and the phone downloads and acknowledges them. The log is a 64-entry buffer in RAM, lost on reboot until the flash log exists.
+- **Level measurement and drink detection (battery-friendly and noise-tolerant):** the level is measured **once every 2 minutes** (Settings > Measure every, 1 to 30 minutes), when the display wakes up (so the screen shows a fresh value), and on request (Menu > Measure now). Between measurements the sensor is idle and the displayed level does not move. Each measurement is a burst of 16 readings taken over about 1.6 s; the middle half is averaged, which removes outliers. If the readings disagree by more than 12 mm (the water is moving), the burst is repeated up to three times, 5 s apart, and if they still disagree nothing is recorded. A change larger than the noise limit (25 ml, or the volume of 6 mm of water in this bottle if that is larger) against the last trusted level is a drink (drop) or a refill (rise), logged as an event. The level is shown in 5 ml steps. Automatically detected drinks do **not** buzz or vibrate, because they happen on a schedule and not on a user action. The Calibrate and Sensor test screens read live once a second and never log. The log is a 64-entry buffer in RAM, lost on reboot until the flash log exists.
 - **Logging lock:** hold UP (or Menu > Lock logging) to pause drink and refill logging. The level still updates, nothing is recorded, a padlock shows on Home, and on unlock the current level becomes the new baseline. It releases by itself after Settings > Auto-unlock (default 10 minutes, 0 = never). Menu > Undo last drink reverses the latest drink with a correction event (flag 0x04). The phone can read the lock state (status flag bit 2) and set it (command 0x05).
 - **Key lock:** when the display turns off, the buttons lock, so a press in a bag does nothing. A press only lights the screen for about 2.5 s with "KEYS LOCKED". Hold OK for 2.5 s to unlock. Switch it off in Settings > Key lock, or engage it by hand with Menu > Lock keys now.
 - Serial log at 115200 baud: every button press prints a line like `button 0 short` (0 = UP, 1 = DOWN, 2 = OK), plus `BLE connected`, `BLE command 0x..` and `BLE disconnected`.
@@ -397,6 +397,7 @@ Every screen has a title bar with a rule under it, except Home.
 Home (level, temperature, battery, today's intake, BT icon)
  └─ Menu (OK from Home)
      ├─ Today        intake / goal, last drink
+     ├─ Measure now       take a level measurement immediately
      ├─ Lock logging on / off: pauses drink and refill logging
      ├─ Undo last drink   reverses the most recent drink with a correction event
      ├─ Lock keys now     turns the display off and locks the buttons
@@ -419,7 +420,8 @@ Home (level, temperature, battery, today's intake, BT icon)
      │    ├─ Timeout      display timeout
      │    ├─ Brightness   live preview
      │    ├─ Auto-unlock  minutes until the logging lock releases by itself (0 = never)
-     │    └─ Key lock     on / off: lock the buttons when the display turns off
+     │    ├─ Key lock     on / off: lock the buttons when the display turns off
+     │    └─ Measure every  minutes between level measurements (default 2)
      ├─ Clock        local time, date, timezone, synced / approx / not set
      └─ About        firmware version, battery voltage, free heap
 ```

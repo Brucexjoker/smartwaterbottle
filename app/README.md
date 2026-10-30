@@ -166,6 +166,7 @@ intake(day) = sum of (-delta_ml) over drinks on that day
 - `today_ml` in the Status packet is the bottle's own running total. It is handy for a live display, but the app's own sum over the stored events is the source of truth.
 - **Daily goal:** about 30 to 35 ml per kg of body weight, plus about 350 to 500 ml per 30 minutes of exercise, and a little more in hot weather. Let the user override it, and send it to the bottle with `0x04`. Show a disclaimer: this is guidance, not medical advice.
 - **Other useful numbers:** progress to goal, time since the last drink, a 7-day average, streaks, intake by hour, and the average drink size.
+- **Timing:** the bottle measures the level every 2 minutes by default, so a drink is logged up to about 2 minutes after it happens, and several sips within one interval arrive as a single event. The timestamp is the time of the measurement, not of the sip.
 - **Odd events:** a single drink above about 1000 ml is probably a spill or a pour-out. Flag it for the user instead of counting it silently.
 
 ## 7. Suggested storage

@@ -76,7 +76,7 @@ enum { B_UP = 0, B_DOWN = 1, B_OK = 2 };
 // ---------- Settings (stored in flash) ----------
 enum Cfg : uint8_t {
   CFG_GOAL, CFG_BOTTLE, CFG_UNITS, CFG_TIMEOUT, CFG_BRIGHT, CFG_REMIND, CFG_INTERVAL,
-  CFG_DIAM, CFG_EMPTY, CFG_FULL, CFG_SOUND, CFG_HAPTIC, CFG_LOCKMIN, CFG_KEYLOCK, CFG_COUNT
+  CFG_DIAM, CFG_EMPTY, CFG_FULL, CFG_SOUND, CFG_HAPTIC, CFG_LOCKMIN, CFG_KEYLOCK, CFG_MEASURE, CFG_COUNT
 };
 
 struct Setting { const char* key; const char* name; int32_t def, mn, mx, step; };
@@ -96,6 +96,7 @@ const Setting settings[CFG_COUNT] = {
   {"haptic",   "Haptics",            1,    0,    1,   1},
   {"lockmin",  "Auto-unlock",       10,    0,   60,   5},  // minutes, 0 = never
   {"keylock",  "Key lock",           1,    0,    1,   1},  // lock the buttons when the display turns off
+  {"measure",  "Measure every",      2,    1,   30,   1},  // minutes between level measurements
 };
 
 int32_t cfg[CFG_COUNT];
@@ -212,7 +213,7 @@ void sensorsInit() {
   bool tofPresent = Wire.endTransmission() == 0;     // (init() alone takes about a minute to give up)
   tofOk = tofPresent && tof.init();
   Serial.printf("[%lu ms] VL53 done\n", millis());
-  if (tofOk) tof.setMeasurementTimingBudget(33000);  // about 33 ms per reading
+  if (tofOk) tof.setMeasurementTimingBudget(100000);  // about 100 ms per reading: slower but less noisy
   ds.begin();
   Serial.printf("[%lu ms] ds.begin done\n", millis());
   ds.setResolution(10);            // 10 bit: about 0.19 s per conversion
@@ -236,6 +237,28 @@ float measureDistanceMm(uint8_t samples) {
   for (uint8_t i = 1; i < n; i++)  // insertion sort
     for (uint8_t j = i; j > 0 && v[j] < v[j - 1]; j--) { float t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
   return v[n / 2];
+}
+
+// A burst of readings for logging (about 1.6 s). Returns the average distance in mm of the middle
+// half of the readings (the outliers on both sides are thrown away) and, in `spread`, the distance
+// between the quarter points. A large spread means the water is moving or the target is poor.
+float measureBurst(float& spread) {
+  spread = 99;
+  if (!tofOk) return -1;
+  float v[20];
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < 16; i++) {
+    uint16_t r = tof.readRangeSingleMillimeters();
+    if (!tof.timeoutOccurred() && r < 2000) v[n++] = r;
+  }
+  if (n < 9) return -1;
+  for (uint8_t i = 1; i < n; i++)
+    for (uint8_t j = i; j > 0 && v[j] < v[j - 1]; j--) { float t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
+  uint8_t lo = n / 4, hi = (3 * n) / 4;
+  float sum = 0;
+  for (uint8_t i = lo; i < hi; i++) sum += v[i];
+  spread = v[hi] - v[lo];
+  return sum / (hi - lo);
 }
 
 // Temperature: request, wait for the conversion, read, repeat. Never blocks.
@@ -298,7 +321,8 @@ void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
     case CFG_SOUND:
     case CFG_HAPTIC:
     case CFG_KEYLOCK:  snprintf(b, n, "%s", v ? "ON" : "OFF"); break;
-    case CFG_INTERVAL: snprintf(b, n, "%ld min", (long)v); break;
+    case CFG_INTERVAL:
+    case CFG_MEASURE:  snprintf(b, n, "%ld min", (long)v); break;
     case CFG_LOCKMIN:  if (v) snprintf(b, n, "%ld min", (long)v); else snprintf(b, n, "never"); break;
     case CFG_DIAM:
     case CFG_EMPTY:
@@ -310,7 +334,7 @@ void fmtValue(uint8_t idx, int32_t v, char* b, size_t n) {
 // ---------- Menu model ----------
 enum Screen : uint8_t { S_HOME, S_MENU, S_TODAY, S_HISTORY, S_TEMP, S_EDIT, S_BT, S_CAL, S_ABOUT, S_CLOCK, S_SENSORS };
 enum Kind : uint8_t { K_SUBMENU, K_SCREEN, K_EDIT, K_TOGGLE, K_ACTION };
-enum Act : uint8_t { A_TEST_ALERT, A_TOGGLE_LOCK, A_UNDO, A_LOCK_KEYS };
+enum Act : uint8_t { A_TEST_ALERT, A_TOGGLE_LOCK, A_UNDO, A_LOCK_KEYS, A_MEASURE_NOW };
 enum MenuId : uint8_t { M_MAIN, M_REMIND, M_SETTINGS, M_ALERTS };
 
 struct Item { const char* label; Kind kind; uint8_t arg; };
@@ -318,6 +342,7 @@ struct Menu { const char* title; const Item* items; uint8_t count; };
 
 const Item mainItems[] = {
   {"Today",       K_SCREEN,  S_TODAY},
+  {"Measure now", K_ACTION, A_MEASURE_NOW},
   {"Lock logging", K_ACTION, A_TOGGLE_LOCK},
   {"Undo last drink", K_ACTION, A_UNDO},
   {"Lock keys now", K_ACTION, A_LOCK_KEYS},
@@ -345,6 +370,7 @@ const Item settingsItems[] = {
   {"Brightness",  K_EDIT,   CFG_BRIGHT},
   {"Auto-unlock", K_EDIT,   CFG_LOCKMIN},
   {"Key lock",    K_TOGGLE, CFG_KEYLOCK},
+  {"Measure every", K_EDIT, CFG_MEASURE},
 };
 const Item alertsItems[] = {
   {"Sound (buzzer)", K_TOGGLE, CFG_SOUND},
@@ -1087,46 +1113,72 @@ void render() {
 }
 
 // ---------- Actions ----------
-// Level tracking. The level is read every 0.5 s while the display is on (every 2 s otherwise).
-// When the distance has been steady for about 1.5 s the level counts as settled, and a change of
-// 20 ml or more against the last settled level is a drink (drop) or a refill (rise).
-// Once the lid sensor exists, this will run only after the lid closes.
-float settledMl = -1;  // last settled level; -1 = take the next settled level as the baseline
+// Level tracking, built to save battery and to ignore sensor noise.
+//  - The level is measured once every Measure-every minutes (default 2), when the display wakes
+//    up (so the screen shows a fresh value), and on request (Menu > Measure now). Between
+//    measurements the sensor is idle and the displayed level does not move.
+//  - Each measurement is a burst of readings. If they disagree (the water is moving), it is
+//    repeated a few seconds later, and if they still disagree nothing is recorded.
+//  - A drop of more than the noise limit against the last trusted level is a drink and a rise is a
+//    refill. The limit is 25 ml, or the volume of 6 mm of water in this bottle if that is larger.
+//  - The Calibrate and Sensor test screens read live (once a second) and never log.
+// Once the lid sensor exists, the scheduled measurement will run only after the lid closes.
+float settledMl = -1;           // last trusted level; -1 = take the next trusted level as the baseline
+uint32_t nextMeasureMs = 0;     // when the next measurement is due
+uint32_t lastMeasureMs = 0;
+uint8_t measureRetries = 0;
+
+void measureSoon() { nextMeasureMs = 0; }
 
 void levelTick(uint32_t now) {
-  static uint32_t last = 0;
-  static float lastDist = -1;
-  static uint8_t stable = 0;
-  if (now - last < (displayOn ? 500UL : 2000UL)) return;
-  last = now;
+  if (displayOn && (screen == S_SENSORS || screen == S_CAL)) {  // live view, no logging
+    static uint32_t lastLive = 0;
+    if (now - lastLive < 1000) return;
+    lastLive = now;
+    float d = measureDistanceMm(3);
+    distMm = d;
+    if (d > 0) levelMl = constrain(volumeMl((float)cfg[CFG_DIAM], (float)cfg[CFG_EMPTY], d), 0.0f, 3000.0f);
+    return;
+  }
+  if (now < nextMeasureMs) return;
 
-  float d = measureDistanceMm(5);
-  if (d < 0) { distMm = -1; stable = 0; return; }
+  float spread;
+  float d = measureBurst(spread);
+  if (d < 0) { distMm = -1; nextMeasureMs = now + 10000; return; }  // no reading: try again soon
   distMm = d;
-  levelMl = constrain(volumeMl((float)cfg[CFG_DIAM], (float)cfg[CFG_EMPTY], d), 0.0f, 3000.0f);
+  lastMeasureMs = now;
+  bool steady = spread <= 12.0f;
+  if (!steady && measureRetries < 3) {  // water is moving: wait and read again
+    measureRetries++;
+    nextMeasureMs = now + 5000;
+    Serial.printf("measure: unsteady (spread %.1f mm), retry %u\n", spread, measureRetries);
+    return;
+  }
+  measureRetries = 0;
+  nextMeasureMs = now + (uint32_t)cfg[CFG_MEASURE] * 60000UL;
 
-  stable = (lastDist > 0 && fabsf(d - lastDist) <= 3.0f) ? min<int>(stable + 1, 250) : 0;
-  lastDist = d;
+  float ml = constrain(volumeMl((float)cfg[CFG_DIAM], (float)cfg[CFG_EMPTY], d), 0.0f, 3000.0f);
+  levelMl = roundf(ml / 5.0f) * 5.0f;  // shown in 5 ml steps
+  Serial.printf("measure: %.1f mm (spread %.1f)  %.0f ml  baseline %.0f ml%s\n", d, spread, ml, settledMl, steady ? "" : "  UNSTEADY");
   if (logLocked) { settledMl = -1; return; }  // locked: show the level, record nothing
-  if (stable < 3) return;
+  if (!steady) return;                         // still unsteady after the retries: record nothing
+  if (settledMl < 0) { settledMl = ml; return; }
 
-  if (settledMl < 0) { settledMl = levelMl; return; }
-  float delta = levelMl - settledMl;
-  if (delta <= -20) {
+  float limit = max(25.0f, volumeMl((float)cfg[CFG_DIAM], 6.0f, 0.0f));
+  float delta = ml - settledMl;
+  if (delta <= -limit) {
     int sip = (int)(-delta);
     todayMl += sip;
     lastDrinkMl = sip;
     history[6] = todayMl;
     addEvent(-sip, 0);
     lastDrinkMs = now;
-    feedback(P_DRINK);
-    toast("Drink logged");
-    settledMl = levelMl;
-  } else if (delta >= 20) {
+    toast("Drink logged");  // no buzz or vibration: this happens on a schedule, not on a user action
+    settledMl = ml;
+  } else if (delta >= limit) {
     addEvent((int)delta, 0x01);
-    feedback(P_REFILL);
     toast("Refilled");
-    settledMl = levelMl;
+    settledMl = ml;
   }
 }
 
@@ -1166,6 +1218,7 @@ void activate(const Item& it) {
       if (it.arg == A_TEST_ALERT) feedback(P_REMIND);
       else if (it.arg == A_TOGGLE_LOCK) setLock(!logLocked);
       else if (it.arg == A_UNDO) undoLastDrink();
+      else if (it.arg == A_MEASURE_NOW) { measureSoon(); toast("Measuring..."); }
       else if (it.arg == A_LOCK_KEYS) { keysLocked = true; displayOn = false; u8g2.setPowerSave(1); goHome(); }
       break;
   }
@@ -1192,6 +1245,7 @@ void onEdit(uint8_t b, Ev e) {
   else if (e == EV_SHORT && b == B_DOWN) editVal = max<int32_t>(s.mn, editVal - s.step);
   else if (e == EV_SHORT && b == B_OK) {
     cfg[editIdx] = editVal;
+    if (editIdx == CFG_DIAM || editIdx == CFG_BOTTLE) { settledMl = -1; measureSoon(); }
     saveCfg();
     applyCfg();
     screen = S_MENU;
@@ -1254,6 +1308,8 @@ void onCal(uint8_t b, Ev e) {
       cfg[CFG_BOTTLE] = constrain((int32_t)lroundf(calCapacity / 10.0f) * 10,
                                   settings[CFG_BOTTLE].mn, settings[CFG_BOTTLE].mx);
       levelMl = min<float>(levelMl, cfg[CFG_BOTTLE]);
+      settledMl = -1;
+      measureSoon();
       saveCfg();
       screen = S_MENU;
       toast("Calibration saved");
@@ -1302,6 +1358,7 @@ void unlockKeys(uint32_t now) {
   buttons[B_OK].longFired = true;  // the release of OK must not count as a press
   u8g2.setPowerSave(0);
   displayOn = true;
+  if (now - lastMeasureMs > 20000) measureSoon();
   lastActivity = now;
   goHome();
   toast("Keys unlocked");
@@ -1322,6 +1379,7 @@ void loop() {
     if (!displayOn) {  // first press only wakes the display
       u8g2.setPowerSave(0);
       displayOn = true;
+      if (now - lastMeasureMs > 20000) measureSoon();
       dirty = true;
       continue;
     }
