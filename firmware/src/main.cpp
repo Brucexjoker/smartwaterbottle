@@ -119,7 +119,7 @@ void applyCfg() {
 
 // ---------- Haptics and buzzer ----------
 // Non-blocking patterns: feedback(P_x) starts one, feedbackTick() advances it from loop().
-enum Pat : uint8_t { P_CLICK, P_OK, P_CONNECT, P_DISCONNECT, P_DRINK, P_REFILL, P_ERROR, P_REMIND, P_COUNT };
+enum Pat : uint8_t { P_CLICK, P_OK, P_CONNECT, P_DISCONNECT, P_DRINK, P_REFILL, P_ERROR, P_REMIND, P_FIND, P_COUNT };
 
 struct Step { uint16_t freq; bool motor; uint16_t ms; };  // freq 0 = silent
 struct Pattern { const Step* steps; uint8_t n; };
@@ -131,11 +131,17 @@ const Step stDisconnect[] = {{2600, false, 80}, {0, false, 60}, {1800, true, 130
 const Step stDrink[]      = {{2200, true, 70}};
 const Step stRefill[]     = {{1800, true, 60}, {0, false, 50}, {2200, true, 60}, {0, false, 50}, {2600, true, 90}};
 const Step stError[]      = {{400, true, 200}, {0, false, 80}, {400, true, 200}};
+// "Find my bottle": alternating high and low beeps for about 3 s, sound only. It follows the Sound
+// setting (silent if sound is off) and is played by the non-blocking pattern player.
+const Step stFind[]       = {{2200, false, 250}, {0, false, 120}, {3200, false, 250}, {0, false, 120},
+                             {2200, false, 250}, {0, false, 120}, {3200, false, 250}, {0, false, 120},
+                             {2200, false, 250}, {0, false, 120}, {3200, false, 250}, {0, false, 120},
+                             {2200, false, 250}, {0, false, 120}, {3200, false, 250}};
 const Step stRemind[]     = {{2000, true, 150}, {0, false, 100}, {2000, true, 150}, {0, false, 100}, {2000, true, 350}};
 
 #define PAT(a) {a, (uint8_t)(sizeof(a) / sizeof(Step))}
 const Pattern patterns[P_COUNT] = {PAT(stClick), PAT(stOk), PAT(stConnect), PAT(stDisconnect),
-                                   PAT(stDrink), PAT(stRefill), PAT(stError), PAT(stRemind)};
+                                   PAT(stDrink), PAT(stRefill), PAT(stError), PAT(stRemind), PAT(stFind)};
 
 const Pattern* curPat = nullptr;
 uint8_t curStep = 0;
@@ -662,6 +668,9 @@ void bleHandleCommand() {
     case 0x03:
       syncing = true;
       syncIdx = evAcked;
+      break;
+    case 0x06:  // find my bottle: a distinct, bounded beep pattern (follows the Sound setting)
+      feedback(P_FIND);
       break;
     case 0x05:  // lock (1) or unlock (0) logging
       if (cmdLen >= 2) setLock(cmdBuf[1] != 0);

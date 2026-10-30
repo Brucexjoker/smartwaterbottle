@@ -474,6 +474,7 @@ All numbers are little-endian.
 | `0x03` | none | Send all unacknowledged events, then the `0x00` end marker |
 | `0x04` | `u16 goal_ml` | Set the daily goal (500-5000) |
 | `0x05` | `u8` (1 = lock, 0 = unlock) | Lock or unlock drink and refill logging |
+| `0x06` | none: the whole write is the single byte `0x06` | **Find my bottle**: plays a distinct pattern of alternating high and low beeps for about 3 seconds. It follows the Sound setting (silent if sound is off) and does not block the bottle |
 
 Client flow: connect, subscribe to Status and Events, write `0x01` (time), write `0x03` (sync), collect events until the 1-byte marker arrives, write `0x02` with the last sequence number.
 

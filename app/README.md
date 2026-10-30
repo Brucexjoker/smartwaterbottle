@@ -112,6 +112,7 @@ The first byte is the command.
 | `0x03` | none | Send all unacknowledged events, then the end marker |
 | `0x04` | `u16` goal in ml | Set the daily goal. The bottle clamps it to 500-5000 |
 | `0x05` | `u8`: 1 = lock, 0 = unlock | Lock or unlock drink logging |
+| `0x06` | none (write the single byte `0x06`) | **Find my bottle**: the buzzer plays alternating high and low beeps for about 3 seconds. If the user turned Sound off on the bottle, it stays silent, so show a hint such as "Sound is off on the bottle" if nothing seems to happen |
 
 The timezone is used only by the bottle to show local time and to roll "today" over at local midnight. Event timestamps are always UTC.
 

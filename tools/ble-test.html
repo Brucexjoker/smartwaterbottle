@@ -65,6 +65,7 @@
     <button id="setGoal" disabled>Set goal (ml)</button>
     <button id="lockOn" disabled>Lock logging</button>
     <button id="lockOff" disabled>Unlock logging</button>
+    <button id="findBtn" disabled>Find bottle</button>
   </div>
 
   <div class="card">
@@ -88,7 +89,7 @@ const $ = id => document.getElementById(id);
 let device, ctl, stat, evt, lastSeq = null, count = 0;
 
 const log = m => { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; };
-const setUi = on => ['disconnect','setTime','sync','setGoal','lockOn','lockOff'].forEach(i => $(i).disabled = !on);
+const setUi = on => ['disconnect','setTime','sync','setGoal','lockOn','lockOff','findBtn'].forEach(i => $(i).disabled = !on);
 
 function onStatus(dv) {
   if (dv.byteLength < 10) { log('status packet too short (' + dv.byteLength + ' bytes)'); return; }
@@ -162,6 +163,7 @@ $('sync').onclick = async () => {
   await ctl.writeValue(Uint8Array.of(0x03)); log('sync requested');
 };
 
+$('findBtn').onclick = async () => { await ctl.writeValue(Uint8Array.of(0x06)); log('find my bottle sent (about 3 s of beeps, if Sound is on)'); };
 $('lockOn').onclick = async () => { await ctl.writeValue(Uint8Array.of(0x05, 1)); log('lock logging requested'); };
 $('lockOff').onclick = async () => { await ctl.writeValue(Uint8Array.of(0x05, 0)); log('unlock logging requested'); };
 

@@ -10,7 +10,9 @@ Run (first hold DOWN on the bottle so it advertises):
 
 It connects, sets the bottle's clock, downloads and acknowledges any logged events,
 then prints live status until you press Ctrl+C.
+Add --find to make the bottle beep (find my bottle) right after connecting.
 """
+import argparse
 import asyncio
 import struct
 import time
@@ -54,6 +56,9 @@ async def main():
         tz_min = (time.localtime().tm_gmtoff or 0) // 60          # minutes east of UTC
         await client.write_gatt_char(CONTROL, bytes([0x01]) + struct.pack("<Ih", int(time.time()), tz_min))
         print(f"clock set (UTC{tz_min / 60:+g})")
+        if args.find:
+            await client.write_gatt_char(CONTROL, bytes([0x06]))
+            print('find my bottle sent (about 3 s of beeps, if Sound is on)')
         await client.write_gatt_char(CONTROL, bytes([0x03]))
         try:
             await asyncio.wait_for(done.wait(), 10)
@@ -70,6 +75,10 @@ async def main():
             await asyncio.sleep(1)
         print("bottle disconnected")
 
+
+parser = argparse.ArgumentParser(description="Smart bottle BLE monitor")
+parser.add_argument('--find', action='store_true', help='make the bottle beep (find my bottle) after connecting')
+args = parser.parse_args()
 
 try:
     asyncio.run(main())
