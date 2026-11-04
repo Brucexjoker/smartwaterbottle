@@ -64,7 +64,7 @@ It was started for the **VIT Chennai Office of Intellectual Property Strategy (I
 
 **Parts:** ESP32-S3 Super Mini (built-in LiPo charger and USB-C), VL53L0X breakout, DS18B20 stainless waterproof probe with a 4.7 kOhm pull-up, OLED (see below), 3 push buttons, a vibration motor and a buzzer each with an NPN transistor (1 kOhm base resistor, flyback diode across the motor), a 3.7 V 2000 mAh LiPo (planned, not yet in the build).
 
-**Displays.** The first display was a **0.91-inch 128x32 SSD1306**; it **failed** after the sensors were added (a wiring problem was suspected, not confirmed). The build now uses a **0.96-inch 128x64 SSD1306** (address 0x3C). **The final product is meant to use the 0.91-inch 128x32 display again** (section 11), and the firmware currently has only 128x64 layouts.
+**Displays.** The first display was a **0.91-inch 128x32 SSD1306**; it **failed** after the sensors were added (a wiring problem was suspected, not confirmed). The build now uses a **0.96-inch 128x64 SSD1306** (address 0x3C). **The final product is meant to use the 0.91-inch 128x32 display again** (section 11). The firmware has layouts for both: 128x64 by default, and 128x32 as a build option (`bottle-128x32`).
 
 **Pin map (all on the ESP32-S3 Super Mini):**
 
@@ -127,7 +127,7 @@ smart waterbottle/
 ├── app/README.md              developer guide for the phone app (protocol, sync, data rules)
 ├── docs/                      poster, board photo and pinout, concept-review.pdf
 ├── firmware/
-│   ├── platformio.ini         envs: esp32-s3-supermini (default), oled-test, motor-test, buzzer-test
+│   ├── platformio.ini         envs: esp32-s3-supermini (default, 128x64), bottle-128x32, bottle-128x32-preview, oled-test, motor-test, buzzer-test
 │   ├── src/main.cpp           the whole firmware
 │   ├── arduino_sensor_test/   Arduino IDE sketch: OLED + VL53L0X + DS18B20 wiring test (DS18B20 on GPIO7)
 │   └── test_sketches/         oled_test.cpp, motor_test.cpp, buzzer_test.cpp
@@ -204,7 +204,7 @@ smart waterbottle/
 
 ### 11.4 What changes in the firmware and the electronics
 
-- **Display layouts (done, needs a visual check):** the final display is **128x32**, and the firmware now has a compile-time option for it: environment `bottle-128x32` (the real module) and `bottle-128x32-preview` (the same compact layouts on the current 128x64 panel). Layouts for every screen, including the locks, live calibration, sensor test and key-lock screen, are in `main.cpp` under `#if DISPLAY_32`. Background, from before it was built: the old 32-pixel layouts existed in git history: `git show 516a324:firmware/src/main.cpp` (that version still has 32-pixel layouts; it set the 128x64 driver, so for the real 128x32 screen use `U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R2, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);`, where `U8G2_R2` rotated it 180 degrees to suit how that module was mounted). Add a compile-time switch (for example `#define DISPLAY_128X32`) so both layouts live in the code, then re-apply the newer screens (locks, Measure now, etc.) to the 32-pixel layouts.
+- **Display layouts (done, needs a visual check):** the final display is **128x32**, and the firmware now has a compile-time option for it: environment `bottle-128x32` (the real module) and `bottle-128x32-preview` (the same compact layouts on the current 128x64 panel). Layouts for every screen, including the locks, live calibration, sensor test and key-lock screen, are in `main.cpp` under `#if DISPLAY_32`. Background, from before it was built: the old 32-pixel layouts existed in git history: `git show 516a324:firmware/src/main.cpp` (that version still has 32-pixel layouts; it set the 128x64 driver, so for the real 128x32 screen use `U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R2, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);`, where `U8G2_R2` rotated it 180 degrees to suit how that module was mounted). Both layouts now live in the same code, selected by the build flag `DISPLAY_128X32`.
 - **Calibration and geometry:** the empty and full distances and the diameter will change with the real body; recalibrate in the final bottle. The ToF now looks down a tube of fixed length.
 - **Lid detection:** the hall sensor plus magnet idea (section 10) can wake the bottle only when the cap closes, which is also the cue to measure.
 - **Pins are free to change** because nothing is soldered into a final PCB yet, but update the firmware constants, `README.md` and this file together.
