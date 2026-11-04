@@ -37,8 +37,29 @@ constexpr uint32_t BLE_WINDOW_MS = 60000;
 constexpr uint32_t TOAST_MS = 1500;
 constexpr uint32_t REFRESH_MS = 500;  // periodic redraw for live values
 
-// 128x64 SSD1306 OLED. (A 0.91" 128x32 module needs U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C and the old layout.)
-U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
+// Display selection (build flags, see platformio.ini):
+//   default                       128x64 SSD1306, full layouts
+//   -DDISPLAY_128X32              0.91" 128x32 SSD1306, compact layouts (rotated 180 degrees)
+//   -DDISPLAY_128X32 -DDISPLAY_PREVIEW_ON_64
+//                                 compact layouts on a 128x64 panel (they fill the top half),
+//                                 to try the 128x32 screens before that display is fitted
+//   -DDISPLAY_ROTATION=U8G2_R0 / U8G2_R2   overrides the rotation
+#ifdef DISPLAY_128X32
+  #define DISPLAY_32 1
+#else
+  #define DISPLAY_32 0
+#endif
+#if DISPLAY_32 && !defined(DISPLAY_PREVIEW_ON_64)
+  #ifndef DISPLAY_ROTATION
+    #define DISPLAY_ROTATION U8G2_R2
+  #endif
+  U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(DISPLAY_ROTATION, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
+#else
+  #ifndef DISPLAY_ROTATION
+    #define DISPLAY_ROTATION U8G2_R0
+  #endif
+  U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(DISPLAY_ROTATION, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
+#endif
 Preferences prefs;
 
 // Text baselines for three rows of 6x10 text on a 32 pixel screen.
@@ -743,8 +764,8 @@ void bleLoop(uint32_t now) {
   }
 }
 
-// ---------- Drawing (128x64) ----------
-constexpr int SW = 128, SH = 64;
+// ---------- Drawing ----------
+constexpr int SW = 128, SH = DISPLAY_32 ? 32 : 64;
 
 void drawRight(int xr, int y, const char* s) {
   u8g2.drawStr(xr - u8g2.getStrWidth(s), y, s);
@@ -784,6 +805,247 @@ void drawBottle(int x, int y, int pct) {  // 24 wide, 34 tall, filled from the b
   if (fillH > 0) u8g2.drawBox(x + 2, y + 5 + 27 - fillH, 20, fillH);
 }
 
+#if DISPLAY_32
+// ---- Compact layouts for the 128x32 display: three rows of 6x10 text (baselines R0, R1, R2) ----
+
+void drawHome() {
+  char b[28];
+  // left: big level number
+  if (cfg[CFG_UNITS]) snprintf(b, sizeof b, "%.0f", levelMl * ML_TO_OZ);
+  else snprintf(b, sizeof b, "%.0f", levelMl);
+  u8g2.setFont(u8g2_font_logisoso20_tn);
+  u8g2.drawStr(0, 26, b);
+  int w = u8g2.getStrWidth(b);
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.drawStr(w + 3, 26, cfg[CFG_UNITS] ? "oz" : "ml");
+
+  // right: temperature, status (lock, Bluetooth, battery), intake / goal
+  u8g2.setFont(u8g2_font_5x7_tf);
+  fmtTempNow(b, sizeof b);
+  drawRight(127, 7, b);
+  snprintf(b, sizeof b, "%s%s%d%%", logLocked ? "L " : "", bleConnected ? "BT* " : bleOn ? "BT " : "", battPct);
+  drawRight(127, 16, b);
+  if (cfg[CFG_UNITS]) snprintf(b, sizeof b, "%.0f/%.0f", todayMl * ML_TO_OZ, cfg[CFG_GOAL] * ML_TO_OZ);
+  else snprintf(b, sizeof b, "%d/%ld", todayMl, (long)cfg[CFG_GOAL]);
+  drawRight(127, 25, b);
+
+  // bottom: intake progress line
+  int pct = todayMl * 100 / max<int32_t>(1, cfg[CFG_GOAL]);
+  u8g2.drawFrame(0, 29, 128, 3);
+  u8g2.drawBox(1, 30, (126 * constrain(pct, 0, 100)) / 100, 1);
+}
+
+void drawMenu() {
+  const Menu& m = menus[menuStack[depth]];
+  uint8_t cur = cursorAt[depth];
+  uint8_t first = (m.count <= 3) ? 0 : constrain((int)cur - 1, 0, (int)m.count - 3);
+  bool bar = m.count > 3;
+  int xr = bar ? 121 : 125;
+  u8g2.setFont(u8g2_font_6x10_tf);
+  for (uint8_t r = 0; r < 3; r++) {
+    uint8_t i = first + r;
+    if (i >= m.count) break;
+    int y = R0 + r * 11;
+    bool sel = (i == cur);
+    if (sel) { u8g2.drawBox(0, y - 8, bar ? 124 : 128, 10); u8g2.setDrawColor(0); }
+    u8g2.drawStr(3, y, m.items[i].label);
+    const Item& it = m.items[i];
+    char v[20] = ">";
+    if (it.kind == K_ACTION && it.arg == A_TOGGLE_LOCK) snprintf(v, sizeof v, "%s", logLocked ? "ON" : "OFF");
+    if (it.kind == K_EDIT || it.kind == K_TOGGLE) fmtValue(it.arg, cfg[it.arg], v, sizeof v);
+    drawRight(xr, y, v);
+    u8g2.setDrawColor(1);
+  }
+  if (bar) {  // scrollbar
+    int th = max(4, 32 * 3 / m.count);
+    int ty = (32 - th) * cur / (m.count - 1);
+    for (int y = 0; y < 32; y += 2) u8g2.drawPixel(127, y);
+    u8g2.drawBox(126, ty, 2, th);
+  }
+}
+
+void drawToday() {
+  char b[28], a[16], g[16];
+  int pct = todayMl * 100 / max<int32_t>(1, cfg[CFG_GOAL]);
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.drawStr(0, R0, "Today");
+  snprintf(b, sizeof b, "%d%%", pct);
+  drawRight(127, R0, b);
+  fmtVol((float)todayMl, a, sizeof a);
+  fmtVol((float)cfg[CFG_GOAL], g, sizeof g);
+  snprintf(b, sizeof b, "%s / %s", a, g);
+  u8g2.drawStr(0, R1, b);
+  drawBar(0, 24, 128, 8, pct);
+}
+
+void drawHistory() {
+  char b[20], t[28];
+  u8g2.setFont(u8g2_font_5x7_tf);
+  fmtVol((float)todayMl, b, sizeof b);
+  snprintf(t, sizeof t, "Last 7 days  today %s", b);
+  u8g2.drawStr(0, 7, t);
+  int mx = cfg[CFG_GOAL];
+  for (int i = 0; i < 7; i++) mx = max(mx, history[i]);
+  const int base = 31, maxH = 22;
+  for (int i = 0; i < 7; i++) {
+    int h = history[i] * maxH / mx;
+    int x = 2 + i * 18;
+    if (i == 6) u8g2.drawFrame(x, base - max(h, 1), 14, max(h, 1) + 1);  // today: outline
+    else u8g2.drawBox(x, base - h, 14, h + 1);
+  }
+  int gy = base - cfg[CFG_GOAL] * maxH / mx;
+  u8g2.setDrawColor(2);  // XOR so the goal line shows over the bars
+  for (int x = 0; x < 128; x += 4) u8g2.drawPixel(x, gy);
+  u8g2.setDrawColor(1);
+}
+
+void drawTemp() {
+  char b[20], t[12];
+  if (!tempValid) snprintf(b, sizeof b, "--");
+  else if (cfg[CFG_UNITS]) snprintf(b, sizeof b, "%.1f", tempC * 9.0f / 5.0f + 32.0f);
+  else snprintf(b, sizeof b, "%.1f", tempC);
+  u8g2.setFont(u8g2_font_logisoso20_tn);
+  u8g2.drawStr(0, 26, b);
+  int w = u8g2.getStrWidth(b);
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.drawStr(w + 3, 26, cfg[CFG_UNITS] ? "F" : "C");
+  u8g2.setFont(u8g2_font_5x7_tf);
+  if (tempMax >= tempMin) {
+    fmtTemp(tempMin, t, sizeof t);
+    snprintf(b, sizeof b, "min %s", t);
+    drawRight(127, 12, b);
+    fmtTemp(tempMax, t, sizeof t);
+    snprintf(b, sizeof b, "max %s", t);
+    drawRight(127, 24, b);
+  } else {
+    drawRight(127, 12, dsOk ? "reading..." : "no probe");
+  }
+}
+
+void drawEdit() {
+  char b[20];
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.drawStr(0, R0, settings[editIdx].name);
+  u8g2.setFont(u8g2_font_5x7_tf);
+  drawRight(127, 7, "OK=save hold=cancel");
+  fmtValue(editIdx, editVal, b, sizeof b);
+  u8g2.setFont(u8g2_font_logisoso16_tf);
+  u8g2.drawStr((128 - u8g2.getStrWidth(b)) / 2, 31, b);
+  u8g2.drawStr(2, 31, "-");
+  u8g2.drawStr(120, 31, "+");
+}
+
+void drawBT() {
+  char b[28];
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.drawStr(0, R0, bleConnected ? "Connected" : bleOn ? "Advertising" : "Bluetooth OFF");
+  if (bleConnected) snprintf(b, sizeof b, "%lu events pending", (unsigned long)(evTotal - evAcked));
+  else if (bleOn) snprintf(b, sizeof b, "stops in %lus", (unsigned long)((bleUntil - millis()) / 1000));
+  else snprintf(b, sizeof b, "%s", bleName);
+  u8g2.drawStr(0, R1, b);
+  u8g2.drawStr(0, R2, bleConnected ? "OK = disconnect" : bleOn ? "OK = stop" : "OK = start");
+}
+
+void drawCal() {
+  char b[28], v[16];
+  u8g2.setFont(u8g2_font_6x10_tf);
+  switch (calStep) {
+    case 0:
+      u8g2.drawStr(0, R0, "Calibrate 1/3");
+      u8g2.drawStr(0, R1, "Inner diameter");
+      snprintf(b, sizeof b, "UP/DN: %ld mm  OK", (long)calDiam);
+      u8g2.drawStr(0, R2, b);
+      break;
+    case 1:
+    case 2:
+      u8g2.drawStr(0, R0, calStep == 1 ? "Calibrate 2/3" : "Calibrate 3/3");
+      u8g2.drawStr(0, R1, calStep == 1 ? "Empty the bottle" : "Fill to the full line");
+      if (distMm > 0) snprintf(b, sizeof b, "%.0f mm  OK measure", distMm);
+      else snprintf(b, sizeof b, "no reading");
+      u8g2.drawStr(0, R2, b);
+      break;
+    case 3:
+      fmtVol(calCapacity, v, sizeof v);
+      snprintf(b, sizeof b, "Capacity %s", v);
+      u8g2.drawStr(0, R0, b);
+      snprintf(b, sizeof b, "Height %.0f  D %ld mm", calEmpty - calFull, (long)calDiam);
+      u8g2.drawStr(0, R1, b);
+      u8g2.drawStr(0, R2, "OK save  hold exit");
+      break;
+  }
+}
+
+void drawSensors() {
+  char b[28], v[24];
+  u8g2.setFont(u8g2_font_6x10_tf);
+  if (!tofOk) snprintf(b, sizeof b, "VL53L0X not found");
+  else if (distMm < 0) snprintf(b, sizeof b, "VL53 no reading");
+  else snprintf(b, sizeof b, "Dist %.0f mm", distMm);
+  u8g2.drawStr(0, R0, b);
+  if (tempValid) {
+    fmtTemp(tempC, v, sizeof v);
+    snprintf(b, sizeof b, "Temp %s", v);
+  } else {
+    snprintf(b, sizeof b, "%s", dsOk ? "DS18B20 reading..." : "DS18B20 not found");
+  }
+  u8g2.drawStr(0, R1, b);
+  fmtVol(levelMl, v, sizeof v);
+  snprintf(b, sizeof b, "Level %s", v);
+  u8g2.drawStr(0, R2, b);
+}
+
+void drawAbout() {
+  char b[28];
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.drawStr(0, R0, "Smart Bottle v0.3");
+  snprintf(b, sizeof b, "Batt %.2f V", 3.0f + battPct * 0.012f);
+  u8g2.drawStr(0, R1, b);
+  snprintf(b, sizeof b, "Heap %u KB", (unsigned)(ESP.getFreeHeap() / 1024));
+  u8g2.drawStr(0, R2, b);
+}
+
+void drawClock() {
+  char b[24];
+  if (hasTime()) {
+    time_t t = (time_t)localUnix();
+    struct tm tm;
+    gmtime_r(&t, &tm);
+    snprintf(b, sizeof b, "%02d:%02d:%02d", tm.tm_hour, tm.tm_min, tm.tm_sec);
+    u8g2.setFont(u8g2_font_logisoso16_tn);
+    u8g2.drawStr(0, 18, b);
+    u8g2.setFont(u8g2_font_6x10_tf);
+    snprintf(b, sizeof b, "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+    u8g2.drawStr(0, R2, b);
+  } else {
+    u8g2.setFont(u8g2_font_logisoso16_tn);
+    u8g2.drawStr(0, 18, "--:--:--");
+    u8g2.setFont(u8g2_font_6x10_tf);
+  }
+  drawRight(127, R2, timeSet ? "synced" : timeRestored ? "approx" : "not set");
+  u8g2.setFont(u8g2_font_5x7_tf);
+  snprintf(b, sizeof b, "UTC%+d:%02d", tzMin / 60, abs(tzMin % 60));
+  drawRight(127, 7, b);
+  u8g2.setFont(u8g2_font_6x10_tf);
+}
+
+void drawKeyLock() {
+  u8g2.drawRFrame(9, 3, 12, 14, 5);   // padlock shackle
+  u8g2.drawBox(4, 12, 22, 17);        // body
+  u8g2.setDrawColor(0);
+  u8g2.drawDisc(15, 19, 2);           // keyhole
+  u8g2.drawBox(14, 19, 2, 6);
+  u8g2.setDrawColor(1);
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.drawStr(34, 11, "KEYS LOCKED");
+  Button& ok = buttons[B_OK];
+  if (ok.stable) {                    // progress while OK is held
+    drawBar(34, 18, 90, 9, (int)((millis() - ok.downAt) * 100UL / UNLOCK_HOLD_MS));
+  } else {
+    u8g2.drawStr(34, 24, "hold OK to unlock");
+  }
+}
+
+#else
 void drawHome() {
   char b[32], a[16], g[16];
   u8g2.setFont(u8g2_font_6x10_tf);
@@ -1089,6 +1351,8 @@ void drawKeyLock() {
   }
 }
 
+#endif  // DISPLAY_32
+
 void render() {
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_6x10_tf);
@@ -1110,6 +1374,15 @@ void render() {
   }
   if (millis() < toastUntil) {  // message box in the middle of the screen
     u8g2.setFont(u8g2_font_6x10_tf);
+#if DISPLAY_32
+    int w = u8g2.getStrWidth(toastMsg) + 10;
+    int x = (SW - w) / 2;
+    u8g2.setDrawColor(0);
+    u8g2.drawBox(x - 1, 6, w + 2, 20);
+    u8g2.setDrawColor(1);
+    u8g2.drawFrame(x, 7, w, 18);
+    u8g2.drawStr(x + 5, 19, toastMsg);
+#else
     int w = u8g2.getStrWidth(toastMsg) + 14;
     int x = (SW - w) / 2;
     u8g2.setDrawColor(0);
@@ -1117,6 +1390,7 @@ void render() {
     u8g2.setDrawColor(1);
     u8g2.drawRFrame(x, 22, w, 22, 3);
     u8g2.drawStr(x + 7, 37, toastMsg);
+#endif
   }
   u8g2.sendBuffer();
 }

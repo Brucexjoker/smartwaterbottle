@@ -159,7 +159,7 @@ smart waterbottle/
 ## 10. Open items and backlog
 
 1. **Enclosure and the 0.91-inch display** (section 11): the main next phase.
-2. **Firmware: a 128x32 layout** for the 0.91-inch display (the old layouts are in git history, see section 11.4).
+2. **Firmware: 128x32 layout** for the 0.91-inch display: **added** as a build option (`pio run -e bottle-128x32 -t upload`, see section 11.4). It compiles but has **not yet been seen on a real 128x32 screen**. Try it first with the `bottle-128x32-preview` build on the current 128x64 panel.
 3. Lid sensor (A3144 or a better part) and **low-power light sleep**; then measure the real standby current (target under 1 mA) and run a battery-life test. Remove the board's always-on LEDs and check the regulator.
 4. **Flash event log** (about 4000 events) instead of RAM.
 5. **Battery measurement** (divider on GPIO1 or the board's fuel gauge) so the percentage is real.
@@ -204,7 +204,7 @@ smart waterbottle/
 
 ### 11.4 What changes in the firmware and the electronics
 
-- **Display layouts:** the final display is **128x32**. The old 32-pixel layouts exist in git history: `git show 516a324:firmware/src/main.cpp` (that version still has 32-pixel layouts; it set the 128x64 driver, so for the real 128x32 screen use `U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R2, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);`, where `U8G2_R2` rotated it 180 degrees to suit how that module was mounted). Add a compile-time switch (for example `#define DISPLAY_128X32`) so both layouts live in the code, then re-apply the newer screens (locks, Measure now, etc.) to the 32-pixel layouts.
+- **Display layouts (done, needs a visual check):** the final display is **128x32**, and the firmware now has a compile-time option for it: environment `bottle-128x32` (the real module) and `bottle-128x32-preview` (the same compact layouts on the current 128x64 panel). Layouts for every screen, including the locks, live calibration, sensor test and key-lock screen, are in `main.cpp` under `#if DISPLAY_32`. Background, from before it was built: the old 32-pixel layouts existed in git history: `git show 516a324:firmware/src/main.cpp` (that version still has 32-pixel layouts; it set the 128x64 driver, so for the real 128x32 screen use `U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R2, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);`, where `U8G2_R2` rotated it 180 degrees to suit how that module was mounted). Add a compile-time switch (for example `#define DISPLAY_128X32`) so both layouts live in the code, then re-apply the newer screens (locks, Measure now, etc.) to the 32-pixel layouts.
 - **Calibration and geometry:** the empty and full distances and the diameter will change with the real body; recalibrate in the final bottle. The ToF now looks down a tube of fixed length.
 - **Lid detection:** the hall sensor plus magnet idea (section 10) can wake the bottle only when the cap closes, which is also the cue to measure.
 - **Pins are free to change** because nothing is soldered into a final PCB yet, but update the firmware constants, `README.md` and this file together.

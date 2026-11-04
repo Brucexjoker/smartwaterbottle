@@ -375,6 +375,18 @@ There is no dedicated Back button. **Back is a long press on OK.** Timings: debo
 | Bluetooth | Toggle Bluetooth | Back to the menu |
 | Calibrate | Next step / measure / save | Exit without saving |
 
+### Display options (128x64 or 128x32)
+
+One firmware supports both displays, chosen at build time:
+
+| Build | Command (from `firmware/`) | Display |
+|---|---|---|
+| Default | `pio run -t upload` | 0.96" 128x64, full layouts (described below) |
+| `bottle-128x32` | `pio run -e bottle-128x32 -t upload` | **0.91" 128x32**, compact layouts, rotated 180 degrees |
+| `bottle-128x32-preview` | `pio run -e bottle-128x32-preview -t upload` | The 128x32 layouts shown in the top half of a **128x64** panel, to try them before the 0.91" display is fitted |
+
+The 128x32 layouts show three text rows (no title bars), the level as a large number with temperature, status and intake on the right, a 3-row menu with a scrollbar, and a compact key-lock screen with a padlock and a progress bar. They cover every feature (locks, live calibration, sensor test, clock, alerts). Rotation defaults to 180 degrees for the 0.91" module; override with `-DDISPLAY_ROTATION=U8G2_R0` in `platformio.ini` if the screen is mounted the other way up. All three builds compile; the 128x32 layouts have **not yet been seen on a screen**.
+
 ### Screens (128x64)
 
 Every screen has a title bar with a rule under it, except Home.
