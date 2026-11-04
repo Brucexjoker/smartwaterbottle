@@ -666,6 +666,7 @@ To fit the time, get the **real sensors** into the working menu first, because t
 ```
 smart waterbottle/
 ├── README.md              this file
+├── PROJECT_CONTEXT.md     hand-over summary of the whole project, for starting a new Claude session or project
 ├── docs/
 │   ├── concept-review.pdf       concept and technical review (snapshot of the shared document)
 │   ├── vit-eoi-poster.jpg       the problem statement
