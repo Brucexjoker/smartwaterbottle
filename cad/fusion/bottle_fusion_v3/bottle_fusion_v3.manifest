@@ -1,0 +1,11 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "script",
+  "id": "5d1b6c0e-3a52-4f0b-9d55-7a0b0c0f3b31",
+  "author": "smartwaterbottle",
+  "description": {"": "Smart water bottle v3: body, base, cap, lid (parametric, mm)"},
+  "version": "0.1",
+  "runOnStartup": false,
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}
