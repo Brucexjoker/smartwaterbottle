@@ -1,0 +1,11 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "script",
+  "id": "8e2f4a71-6c1d-4b8e-9a35-2d7c5f0b4e42",
+  "author": "smartwaterbottle",
+  "description": {"": "Smart water bottle V4: stationary tilted ToF collar, passive lid, sealed chamber, removable electronics base (parametric, mm)"},
+  "version": "4.0",
+  "runOnStartup": false,
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}
