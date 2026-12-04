@@ -1,0 +1,6 @@
+runner started
+build True
+validate True
+export True
+images True
+save True
