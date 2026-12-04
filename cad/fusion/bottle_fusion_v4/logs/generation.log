@@ -1,0 +1,176 @@
+
+===== phase: build =====
+Smart Water Bottle V4 build - 2026-12-05 00:53:51 - Fusion 2707.1.23
+  chamber_id               82.0
+  chamber_od               91.0
+  band_od                  94.0
+  ideal_cylinder_height    160.95
+  fill_height              161.37
+  z_floor                  48.0
+  z_fill                   209.37
+  z_sensor                 249.37
+  z_lid_shoulder           250.21
+  z_rim                    259.21
+  total_height             263.51
+  lid_height               13.3
+  base_visible_height      30.0
+  lock_collar_height       12.6
+  dry_module_height        40.0
+  upper_collar_bottom      225.21
+  sensor_to_floor          201.37
+[   1.0 s] hierarchy created: 56 components
+[   1.5 s] built user parameters
+[   1.7 s]     Main_Water_Vessel_join1: rear spine, collar key, max fill bead
+[   1.7 s]     Main_Water_Vessel_cut2: wiring channel, cover recess, sensor splice bay
+[   2.0 s]     Permanent_Chamber_Floor_join1: probe boss
+[   2.1 s]     Permanent_Chamber_Floor_cut2: probe bore, probe O-ring counterbore, wire tunnel, channel foot, tunnel exit
+[   2.6 s]     Permanent_Chamber_Floor_cut1: skirt lead-in
+[   3.4 s] built 03 water chamber
+[   3.5 s]     Stationary_Sensor_Collar_join1: sensor pod, cover standoff, cover standoff
+[   3.7 s]     Stationary_Sensor_Collar_cut2: cartridge well, optical aperture
+[   3.8 s]     Stationary_Sensor_Collar_join3: cartridge key rib
+[   4.0 s]     Stationary_Sensor_Collar_cut4: wire port, vertical wire bore, hall sensor pocket, cover insert hole, cover insert hole, vessel key groove
+[   6.0 s] built 02 upper sensor assembly
+[   6.3 s]     Passive_Lid_cut1: grip flutes, magnet pocket
+[   7.5 s] built 01 passive lid
+[   7.8 s]     Nonrotating_Base_Enclosure_join1: UI wall pad, carrier screw boss, carrier screw boss, carrier screw boss, carrier screw boss, key slot rib, key slot rib, key slot rib, key slot rib, key slot rib, key slot rib
+[   8.0 s]     Nonrotating_Base_Enclosure_cut2: UI flat, display lens pocket, display opening, button membrane pocket, button travel relief, actuator window, button travel relief, actuator window, button travel relief, actuator window, USB-C opening, USB cover recess, acoustic port, acoustic port, acoustic port, carrier insert hole, carrier insert hole, carrier insert hole, carrier insert hole
+[   8.3 s]     Rotating_Locking_Collar_cut1: grip flutes
+[   9.6 s] built 04 base enclosure and lock collar
+[  10.4 s] built 04 electronics carrier and mounts
+[  12.5 s] built 05 user interface
+[  15.1 s] built 06 electronics reference models
+[  15.6 s] built seals and covers
+[  17.1 s] built 07 construction geometry
+build failures: none
+
+===== phase: validate =====
+[  18.8 s] interference: 69 bodies, 200 candidate pairs, 0 interferences, 0 pairs evaluated by slices: none
+[  19.6 s] native interference analysis: 0 results above tolerance
+[  20.2 s] keep-out check: 19 overlaps, 0 unexpected
+[  21.3 s] clearance checks: 22 of 22 pass
+[  23.3 s] thread slice check Lid thread: overlap 0.000 mm3
+[  24.9 s] thread slice check Lock collar thread: overlap 0.000 mm3
+[  25.1 s]   bodies_checked               69
+[  25.1 s]   pairs_checked                200
+[  25.1 s]   interferences                0
+[  25.1 s]   unexpected_keepout_overlaps  0
+[  25.1 s]   clearances_passed            22
+[  25.1 s]   clearances_total             22
+[  25.1 s]   bad_bodies                   0
+[  25.1 s]   threads_clear                True
+[  25.1 s]   ok                           True
+
+===== phase: export =====
+[  26.7 s]   stl  stl\01_passive_lid.stl                                    562.6 kB
+[  26.7 s]   stl  stl\02_stationary_sensor_collar.stl                       329.0 kB
+[  26.7 s]   stl  stl\02_sensor_service_cover.stl                            30.7 kB
+[  26.7 s]   stl  stl\03_conduit_cover.stl                                    2.1 kB
+[  26.8 s]   stl  stl\03_probe_gland_ring.stl                                37.0 kB
+[  26.8 s]   stl  stl\04_rotating_locking_collar.stl                        566.0 kB
+[  26.9 s]   stl  stl\04_collar_retaining_ring.stl                           40.3 kB
+[  26.9 s]   stl  stl\04_nonrotating_base_enclosure.stl                     327.0 kB
+[  27.0 s]   stl  stl\04_internal_electronics_carrier.stl                   303.8 kB
+[  27.0 s]   stl  stl\05_oled_mounting_bracket.stl                            6.1 kB
+[  27.0 s]   stl  stl\05_button_cap_up.stl                                    0.7 kB
+[  27.0 s]   stl  stl\05_button_cap_down.stl                                  0.7 kB
+[  27.1 s]   stl  stl\05_button_cap_ok.stl                                    0.7 kB
+[  27.1 s]   stl  stl\05_button_actuator_x3.stl                               0.7 kB
+[  27.1 s]   stl  stl\06_esp32_mounting_bracket.stl                          24.1 kB
+[  27.1 s]   stl  stl\06_battery_retention_deck.stl                          72.2 kB
+[  27.1 s]   stl  stl\06_buzzer_mount.stl                                    30.6 kB
+[  27.1 s]   stl  stl\06_motor_mount.stl                                     35.0 kB
+[  27.2 s]   stl  cartridges\tof_cartridge_00deg.stl                         18.1 kB
+[  27.2 s]   stl  cartridges\tof_cartridge_05deg.stl                         18.1 kB
+[  27.2 s]   stl  cartridges\tof_cartridge_10deg.stl                         18.6 kB
+[  27.2 s]   stl  cartridges\tof_cartridge_15deg.stl                         18.8 kB
+[  27.2 s]   stl  cartridges\tof_cartridge_20deg.stl                         18.8 kB
+[  27.3 s]   stl  flexible\lid_gasket.stl                                    40.7 kB
+[  27.3 s]   stl  flexible\optical_window_seal.stl                           11.0 kB
+[  27.3 s]   stl  flexible\sensor_cover_gasket.stl                           19.2 kB
+[  27.3 s]   stl  flexible\base_seal.stl                                     40.7 kB
+[  27.3 s]   stl  flexible\button_membrane.stl                                0.7 kB
+[  27.3 s]   stl  flexible\display_gasket.stl                                 1.6 kB
+[  27.4 s]   stl  flexible\usb_c_protective_cover.stl                         4.4 kB
+[  27.4 s]   stl  stl\03_chamber_monolithic_vessel_floor_keys.stl           353.5 kB
+[  27.4 s]   stl  coupons\coupon_c1_chamber_thread_ring.stl                 292.0 kB
+[  27.5 s]   stl  coupons\coupon_c2_base_neck_and_key_slots.stl             150.1 kB
+[  27.5 s]   stl  coupons\coupon_c3_lid_thread_neck.stl                     304.6 kB
+[  27.5 s]   stl  coupons\coupon_a1_front_ui_panel.stl                       62.8 kB
+[  27.6 s]   stl  coupons\coupon_a2_usb_port.stl                             34.6 kB
+[  32.9 s]   step SMART_WATER_BOTTLE_V4_full_with_reference_geometry.step  3783.7 kB
+[  33.5 s]   step 01_LID_ASSEMBLY.step                                      480.0 kB
+[  34.6 s]   step 02_UPPER_SENSOR_ASSEMBLY.step                             618.2 kB
+[  35.2 s]   step 03_WATER_CHAMBER.step                                     264.9 kB
+[  36.1 s]   step 04_BASE_MECHANICAL_ASSEMBLY.step                          942.9 kB
+[  36.8 s]   step 05_USER_INTERFACE.step                                    166.8 kB
+[  38.0 s]   step 06_ELECTRONICS.step                                       298.5 kB
+[  38.5 s]   step parts\Passive_Lid.step                                    454.7 kB
+[  38.8 s]   step parts\Stationary_Sensor_Collar.step                       243.1 kB
+[  38.9 s]   step parts\Sensor_Service_Cover.step                            49.4 kB
+[  39.1 s]   step parts\Dry_Wiring_Conduit.step                              20.4 kB
+[  39.2 s]   step parts\Temperature_Probe_Seal.step                          11.9 kB
+[  39.7 s]   step parts\Rotating_Locking_Collar.step                        517.7 kB
+[  39.9 s]   step parts\Collar_Retaining_Ring.step                            9.9 kB
+[  40.1 s]   step parts\Nonrotating_Base_Enclosure.step                     183.6 kB
+[  40.3 s]   step parts\Internal_Electronics_Carrier.step                   178.4 kB
+[  40.5 s]   step parts\OLED_Mounting_Bracket.step                           41.3 kB
+[  40.6 s]   step parts\UP_Button.step                                       15.0 kB
+[  40.8 s]   step parts\DOWN_Button.step                                     15.0 kB
+[  40.9 s]   step parts\OK_Button.step                                       15.0 kB
+[  41.0 s]   step parts\ESP32_Mounting_Bracket.step                          33.1 kB
+[  41.2 s]   step parts\Battery_Tray.step                                    53.8 kB
+[  41.3 s]   step parts\Buzzer_Mount.step                                    28.8 kB
+[  41.5 s]   step parts\Motor_Mount.step                                     28.9 kB
+[  41.6 s]   step parts\Main_Water_Vessel.step                               46.2 kB
+[  41.9 s]   step parts\Permanent_Chamber_Floor.step                        177.7 kB
+[  42.2 s]   step parts\Chamber_Monolithic_Print.step                       231.7 kB
+[  42.6 s]   f3d  SMART_WATER_BOTTLE_V4.f3d                                4464.1 kB
+[  42.6 s] export failures: none
+
+===== phase: images =====
+[  51.4 s] images saved: 44, failed: none
+[  51.4 s]   png  01_front_elevation
+[  51.4 s]   png  02_rear_elevation
+[  51.4 s]   png  03_left_elevation
+[  51.4 s]   png  04_right_elevation
+[  51.4 s]   png  05_top_view
+[  51.4 s]   png  06_bottom_view
+[  51.4 s]   png  07_assembled_isometric
+[  51.4 s]   png  08_assembled_isometric_rear
+[  51.4 s]   png  09_exploded_isometric
+[  51.4 s]   png  10_exploded_isometric_rear
+[  51.4 s]   png  20_sensor_rim_top_view_lid_removed
+[  51.4 s]   png  21_sensor_pod_cover_removed
+[  51.4 s]   png  22_sensor_cartridge_detail
+[  51.4 s]   png  23_sensor_cartridge_underside_window
+[  51.4 s]   png  26_lid_removal_illustration
+[  51.4 s]   png  40_section_longitudinal_tof_and_wiring_channel
+[  51.4 s]   png  24_section_sensor_inclination_and_window_seal
+[  51.4 s]   png  27_section_wiring_channel_entrance
+[  51.4 s]   png  42_section_oled_and_button_assembly
+[  51.4 s]   png  34_section_button_and_oled_window_detail
+[  51.4 s]   png  35_section_locking_collar_and_base_seal
+[  51.4 s]   png  25_optical_field_of_view
+[  51.4 s]   png  30_base_front_oled_and_buttons
+[  51.4 s]   png  31_base_right_usb_c
+[  51.4 s]   png  32_base_rear
+[  51.4 s]   png  33_base_left_acoustic_ports
+[  51.4 s]   png  36_base_isometric_front_right
+[  51.4 s]   png  37_base_top_down_chamber_removed
+[  51.4 s]   png  38_internal_electronics_layout_plan
+[  51.4 s]   png  39_internal_electronics_layout_isometric
+[  51.4 s]   png  39b_internal_electronics_layout_isometric_rear
+[  51.4 s]   png  43_battery_tray_detail_deck_removed
+[  51.4 s]   png  46_electronics_carrier_removal_illustration
+[  51.4 s]   png  47_base_module_removal_illustration
+[  51.4 s]   png  44_section_esp32_usb_c_alignment_viewed_from_rear
+[  51.4 s]   png  45_section_usb_c_port_detail_viewed_from_rear
+[  51.4 s]   png  48_section_threaded_lower_interface_viewed_from_rear
+[  51.4 s]   png  49_section_longitudinal_usb_plane_viewed_from_rear
+[  51.4 s]   png  41_section_temperature_probe_feedthrough
+[  51.4 s]   png  41b_section_temperature_probe_feedthrough_reverse
+[  51.4 s]   png  50_cross_section_electronics_z13
+[  51.4 s]   png  51_cross_section_electronics_z20
+[  51.4 s]   png  52_cross_section_threaded_interface_z38
+[  51.4 s]   png  53_cross_section_sensor_pod_z252
