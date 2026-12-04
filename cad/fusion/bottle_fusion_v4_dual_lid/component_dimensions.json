@@ -1,0 +1,178 @@
+{
+  "description": "Component dimension register for the V4 mechanical design. class: M = manufacturer datasheet or standard, V = vendor / typical listing, E = engineering estimate, ? = missing. measured is false for every entry: no part has been measured on the owner's hardware yet.",
+  "units": "mm",
+  "components": {
+    "VL53L0X_package": {
+      "class": "M",
+      "measured": false,
+      "l": 4.4,
+      "w": 2.4,
+      "h": 1.0,
+      "fov_full_deg": 25,
+      "wavelength_nm": 940,
+      "source": "ST VL53L0X datasheet"
+    },
+    "VL53L0X_cover_window": {
+      "class": "M",
+      "measured": false,
+      "air_gap_max": 0.5,
+      "gap_plus_window_max_under_1m": 2.0,
+      "exclusion_cone_full_deg": 35,
+      "transmission_min_percent_940nm": 90,
+      "source": "ST VL53L0X cover window guidelines"
+    },
+    "VL53L0X_breakout": {
+      "class": "V",
+      "measured": false,
+      "l": 25.0,
+      "w": 10.7,
+      "t": 1.6,
+      "sensor_position": "?",
+      "mounting_holes": "?",
+      "parameters": [
+        "tof_pcb_l",
+        "tof_pcb_w",
+        "tof_pcb_t"
+      ]
+    },
+    "OLED_0p91_panel": {
+      "class": "M",
+      "measured": false,
+      "active_l": 22.384,
+      "active_h": 5.584,
+      "source": "0.91 inch 128x32 panel datasheet"
+    },
+    "OLED_0p91_module": {
+      "class": "V",
+      "measured": false,
+      "pcb_l": 38.0,
+      "pcb_h": 12.0,
+      "pcb_t": 1.2,
+      "glass_l": 30.0,
+      "glass_h": 11.5,
+      "glass_t": 1.4,
+      "active_area_position": "?",
+      "parameters": [
+        "oled_pcb_l",
+        "oled_pcb_h",
+        "oled_pcb_offset_x"
+      ]
+    },
+    "ESP32_S3_Super_Mini": {
+      "class": "V",
+      "measured": false,
+      "l": 23.5,
+      "w": 18.0,
+      "t": 1.6,
+      "t_class": "E",
+      "usb_overhang": 1.2,
+      "usb_overhang_class": "E",
+      "antenna": "ceramic, end opposite USB",
+      "battery_protection_on_board": "not assumed",
+      "charger_ic_and_current": "?",
+      "parameters": [
+        "esp_l",
+        "esp_w",
+        "esp_t",
+        "usb_overhang",
+        "usb_face_r"
+      ]
+    },
+    "USB_C": {
+      "class": "M",
+      "measured": false,
+      "receptacle_shell": [
+        8.94,
+        3.26,
+        7.35
+      ],
+      "plug_overmold_max": [
+        12.35,
+        6.5
+      ],
+      "source": "USB Type-C cable and connector specification"
+    },
+    "LiPo_2000mAh": {
+      "class": "V",
+      "measured": false,
+      "t": 10.0,
+      "w": 34.0,
+      "l": 52.0,
+      "reference_cell": "103450 with protection board",
+      "charge_temperature_c": [
+        0,
+        45
+      ],
+      "parameters": [
+        "batt_t",
+        "batt_w",
+        "batt_l"
+      ]
+    },
+    "Tactile_switch": {
+      "class": "V",
+      "measured": false,
+      "body": [
+        6.0,
+        6.0,
+        3.5
+      ],
+      "plunger_h": 0.8,
+      "travel": 0.25
+    },
+    "Buzzer_passive": {
+      "class": "V",
+      "measured": false,
+      "d": 12.0,
+      "h": 8.5,
+      "pin_length": "?"
+    },
+    "Coin_vibration_motor": {
+      "class": "V",
+      "measured": false,
+      "d": 10.0,
+      "t": 2.7
+    },
+    "DS18B20_probe": {
+      "class": "V",
+      "measured": false,
+      "d": 6.0,
+      "l": 30.0,
+      "cable_d": "?",
+      "supply_v": [
+        3.0,
+        5.5
+      ]
+    },
+    "Hall_sensor": {
+      "class": "M",
+      "measured": false,
+      "A3144_supply_v": [
+        4.5,
+        24
+      ],
+      "note": "A3144 is out of specification at 3.3 V; use a 3.3 V micro-power part"
+    },
+    "Connectors": {
+      "class": "E",
+      "measured": false,
+      "header_7p": [
+        12.0,
+        4.3,
+        4.6
+      ],
+      "header_3p": [
+        7.0,
+        4.3,
+        4.6
+      ]
+    },
+    "Driver_board": {
+      "class": "E",
+      "measured": false,
+      "l": 30.0,
+      "w": 24.0,
+      "component_height": 7.0
+    }
+  }
+}

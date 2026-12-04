@@ -1,0 +1,1013 @@
+{
+  "description": "Smart Water Bottle V4 design parameters. Lengths in mm, angles in degrees. Edit a value and re-run bottle_fusion_v4.py to regenerate the model.",
+  "parameters": {
+    "capacity_ml": {
+      "value": 850.0,
+      "unit": "",
+      "group": "envelope",
+      "comment": "Nominal usable water capacity (ml) at the maximum fill line"
+    },
+    "chamber_id": {
+      "value": 82.0,
+      "unit": "mm",
+      "group": "envelope",
+      "comment": "Internal water chamber diameter"
+    },
+    "chamber_wall": {
+      "value": 4.5,
+      "unit": "mm",
+      "group": "envelope",
+      "comment": "Main chamber wall thickness"
+    },
+    "band_od": {
+      "value": 94.0,
+      "unit": "mm",
+      "group": "envelope",
+      "comment": "Outside diameter of the lid, upper collar, lock collar and base"
+    },
+    "optical_clearance": {
+      "value": 40.0,
+      "unit": "mm",
+      "group": "envelope",
+      "comment": "Sensor emitting face to maximum fill line"
+    },
+    "floor_thickness": {
+      "value": 3.5,
+      "unit": "mm",
+      "group": "envelope",
+      "comment": "Permanent chamber floor thickness (centre)"
+    },
+    "floor_ring_height": {
+      "value": 8.0,
+      "unit": "mm",
+      "group": "envelope",
+      "comment": "Height of the floor ring that carries the wire tunnel"
+    },
+    "floor_fillet_r": {
+      "value": 6.0,
+      "unit": "mm",
+      "group": "envelope",
+      "comment": "Internal floor-to-wall fillet radius (cleanability)"
+    },
+    "fill_bead": {
+      "value": 0.4,
+      "unit": "mm",
+      "group": "envelope",
+      "comment": "Radial height of the internal maximum-fill bead"
+    },
+    "base_height": {
+      "value": 30.0,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Visible height of the non-rotating base enclosure"
+    },
+    "base_wall": {
+      "value": 2.4,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Base enclosure wall thickness"
+    },
+    "base_roof": {
+      "value": 2.4,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Base enclosure shoulder (roof) thickness"
+    },
+    "base_bottom_fillet": {
+      "value": 1.5,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Outside bottom edge radius"
+    },
+    "lock_collar_height": {
+      "value": 12.6,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Height of the rotating locking collar"
+    },
+    "lock_collar_gap": {
+      "value": 0.4,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Running gap between base shoulder and collar"
+    },
+    "lock_lip_height": {
+      "value": 2.2,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Collar inward lip thickness (bears on the retaining ring)"
+    },
+    "neck_od": {
+      "value": 83.2,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Base neck outside diameter (inside the collar)"
+    },
+    "neck_wall": {
+      "value": 3.0,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Base neck wall thickness"
+    },
+    "neck_height": {
+      "value": 10.0,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Base neck height above the shoulder (to the stop rim)"
+    },
+    "ring_section": {
+      "value": 1.8,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Retaining ring axial thickness"
+    },
+    "ring_radial": {
+      "value": 2.6,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Retaining ring radial width"
+    },
+    "ring_groove_depth": {
+      "value": 1.1,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Retaining ring groove depth in the neck"
+    },
+    "key_width": {
+      "value": 6.0,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Anti-rotation key width"
+    },
+    "key_radial": {
+      "value": 2.4,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Anti-rotation key radial thickness"
+    },
+    "key_height": {
+      "value": 5.5,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Anti-rotation key engagement height"
+    },
+    "key_clearance": {
+      "value": 0.2,
+      "unit": "mm",
+      "group": "base",
+      "comment": "Clearance per side between key and slot ribs"
+    },
+    "thread_pitch": {
+      "value": 3.0,
+      "unit": "mm",
+      "group": "threads",
+      "comment": "Thread pitch (lid and lock collar), single start"
+    },
+    "thread_depth": {
+      "value": 1.0,
+      "unit": "mm",
+      "group": "threads",
+      "comment": "Thread radial depth"
+    },
+    "thread_crest": {
+      "value": 0.6,
+      "unit": "mm",
+      "group": "threads",
+      "comment": "Thread crest flat width (45 degree flanks, support-free)"
+    },
+    "thread_clearance": {
+      "value": 0.35,
+      "unit": "mm",
+      "group": "threads",
+      "comment": "Radial and flank clearance between printed threads"
+    },
+    "lock_thread_root_r": {
+      "value": 43.6,
+      "unit": "mm",
+      "group": "threads",
+      "comment": "Chamber skirt male thread root radius"
+    },
+    "lid_thread_root_r": {
+      "value": 43.0,
+      "unit": "mm",
+      "group": "threads",
+      "comment": "Collar neck male thread root radius"
+    },
+    "upper_collar_height": {
+      "value": 34.0,
+      "unit": "mm",
+      "group": "upper",
+      "comment": "Stationary sensor collar height (incl. lid neck)"
+    },
+    "collar_lap": {
+      "value": 8.0,
+      "unit": "mm",
+      "group": "upper",
+      "comment": "Bonded lap joint length collar-to-chamber"
+    },
+    "lid_neck_height": {
+      "value": 9.0,
+      "unit": "mm",
+      "group": "upper",
+      "comment": "Threaded neck height under the lid"
+    },
+    "lid_top_thickness": {
+      "value": 3.2,
+      "unit": "mm",
+      "group": "upper",
+      "comment": "Lid top plate thickness"
+    },
+    "spout_inner_diameter": {
+      "value": 20.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Drinking spout bore"
+    },
+    "spout_outer_diameter": {
+      "value": 26.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Drinking spout outside diameter"
+    },
+    "spout_height": {
+      "value": 7.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Spout height above the main lid top"
+    },
+    "spout_offset": {
+      "value": 26.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Spout centre distance from the lid axis (towards the front)"
+    },
+    "flip_lid_width": {
+      "value": 32.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Flip-top cap width"
+    },
+    "flip_lid_length": {
+      "value": 44.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Flip-top cap length, hinge axis to front edge"
+    },
+    "flip_lid_thickness": {
+      "value": 3.5,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Flip-top cap thickness"
+    },
+    "flip_lid_open_angle": {
+      "value": 120.0,
+      "unit": "deg",
+      "group": "dual_lid",
+      "comment": "Opening angle at the mechanical stop"
+    },
+    "hinge_pin_diameter": {
+      "value": 2.5,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Hinge pin diameter (stainless or PEEK)"
+    },
+    "hinge_clearance": {
+      "value": 0.3,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Hinge clearance: axial per side and on the knuckle bore diameter"
+    },
+    "hinge_knuckle_width": {
+      "value": 14.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Flip-lid centre knuckle width"
+    },
+    "hinge_knuckle_radius": {
+      "value": 3.2,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Knuckle outside radius"
+    },
+    "hinge_support_width": {
+      "value": 6.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Width of each main-lid hinge support"
+    },
+    "latch_engagement": {
+      "value": 0.6,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Snap latch overlap"
+    },
+    "latch_arm_thickness": {
+      "value": 1.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Snap latch arm thickness"
+    },
+    "thumb_tab_projection": {
+      "value": 4.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Thumb tab projection beyond the cap front"
+    },
+    "spout_gasket_thickness": {
+      "value": 1.5,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Flip-top seal free thickness"
+    },
+    "spout_gasket_compressed": {
+      "value": 1.1,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Flip-top seal thickness when latched"
+    },
+    "vent_diameter": {
+      "value": 1.5,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Optional air vent bore"
+    },
+    "lanyard_hole_width": {
+      "value": 8.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Lanyard opening length (tangential)"
+    },
+    "lanyard_hole_height": {
+      "value": 4.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Lanyard opening width (radial)"
+    },
+    "lanyard_eyelet_thickness": {
+      "value": 4.5,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Eyelet lug thickness (vertical)"
+    },
+    "lanyard_eyelet_width": {
+      "value": 14.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Eyelet external width (tangential)"
+    },
+    "lanyard_eyelet_projection": {
+      "value": 10.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Eyelet external projection from the lid wall"
+    },
+    "lanyard_bar_width": {
+      "value": 4.0,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Width of the eyelet outer bar the lanyard bears on"
+    },
+    "lanyard_root_fillet": {
+      "value": 2.5,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "Root fillet radius, eyelet to lid wall (above and below)"
+    },
+    "lanyard_edge_fillet": {
+      "value": 1.2,
+      "unit": "mm",
+      "group": "dual_lid",
+      "comment": "External edge radius to apply when finishing (not modelled)"
+    },
+    "lanyard_angular_position": {
+      "value": 225.0,
+      "unit": "deg",
+      "group": "dual_lid",
+      "comment": "Eyelet position on the lid: 0 = spout, 180 = hinge"
+    },
+    "lid_top_fillet": {
+      "value": 2.5,
+      "unit": "mm",
+      "group": "upper",
+      "comment": "Lid top outside edge radius"
+    },
+    "lid_gasket_thickness": {
+      "value": 1.5,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Lid gasket free thickness"
+    },
+    "lid_gasket_compressed": {
+      "value": 1.1,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Lid gasket thickness at the hard stop"
+    },
+    "tof_angle": {
+      "value": 10.0,
+      "unit": "deg",
+      "group": "tof",
+      "comment": "Active cartridge inclination, inward from vertical"
+    },
+    "tof_radial_offset": {
+      "value": 30.5,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Sensor optical centre distance from the bottle axis"
+    },
+    "tof_fov_full": {
+      "value": 25.0,
+      "unit": "deg",
+      "group": "tof",
+      "comment": "Nominal VL53L0X full field of view (datasheet)"
+    },
+    "tof_exclusion_full": {
+      "value": 35.0,
+      "unit": "deg",
+      "group": "tof",
+      "comment": "ST cover-window exclusion cone, full angle"
+    },
+    "tof_pcb_l": {
+      "value": 25.0,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "VL53L0X breakout length - PLACEHOLDER, measure the real board"
+    },
+    "tof_pcb_w": {
+      "value": 10.7,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "VL53L0X breakout width - PLACEHOLDER, measure the real board"
+    },
+    "tof_pcb_t": {
+      "value": 1.6,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "VL53L0X breakout PCB thickness - PLACEHOLDER"
+    },
+    "tof_pkg_l": {
+      "value": 4.4,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "VL53L0X package length (ST datasheet)"
+    },
+    "tof_pkg_w": {
+      "value": 2.4,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "VL53L0X package width (ST datasheet)"
+    },
+    "tof_pkg_h": {
+      "value": 1.0,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "VL53L0X package height (ST datasheet)"
+    },
+    "window_l": {
+      "value": 9.5,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Optical window length"
+    },
+    "window_w": {
+      "value": 6.5,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Optical window width"
+    },
+    "window_t": {
+      "value": 1.0,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Optical window thickness (clear PMMA, >90 % at 940 nm)"
+    },
+    "window_air_gap": {
+      "value": 0.4,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Air gap sensor face to window (ST: 0.5 mm max)"
+    },
+    "well_l": {
+      "value": 28.0,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Cartridge well tangential length"
+    },
+    "well_w": {
+      "value": 14.0,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Cartridge well radial width"
+    },
+    "well_corner_r": {
+      "value": 2.1,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Cartridge well corner radius"
+    },
+    "pod_floor": {
+      "value": 1.5,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Pod floor thickness under the cartridge"
+    },
+    "pod_wall": {
+      "value": 2.0,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Pod wall thickness on the mouth side"
+    },
+    "cartridge_fit": {
+      "value": 0.2,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Clearance per side cartridge-to-well"
+    },
+    "window_seal_thickness": {
+      "value": 1.0,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Cartridge (window) gasket free thickness"
+    },
+    "window_seal_compressed": {
+      "value": 0.75,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Cartridge gasket thickness at the hard stop"
+    },
+    "cover_thickness": {
+      "value": 2.0,
+      "unit": "mm",
+      "group": "tof",
+      "comment": "Sensor service cover thickness"
+    },
+    "cover_gasket": {
+      "value": 0.6,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Service cover gasket compressed thickness"
+    },
+    "conduit_w": {
+      "value": 7.0,
+      "unit": "mm",
+      "group": "wiring",
+      "comment": "Dry wiring channel width"
+    },
+    "conduit_d": {
+      "value": 1.8,
+      "unit": "mm",
+      "group": "wiring",
+      "comment": "Dry wiring channel depth"
+    },
+    "conduit_floor_r": {
+      "value": 44.2,
+      "unit": "mm",
+      "group": "wiring",
+      "comment": "Radius of the channel floor (leaves 3.2 mm of wet wall)"
+    },
+    "conduit_cover_w": {
+      "value": 10.0,
+      "unit": "mm",
+      "group": "wiring",
+      "comment": "Removable conduit cover width"
+    },
+    "spine_w": {
+      "value": 14.0,
+      "unit": "mm",
+      "group": "wiring",
+      "comment": "Rear spine width that houses the channel"
+    },
+    "base_seal_thickness": {
+      "value": 1.5,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Base face gasket free thickness"
+    },
+    "base_seal_compressed": {
+      "value": 1.15,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Base gasket thickness at the hard stop"
+    },
+    "carrier_oring_cs": {
+      "value": 1.5,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Carrier radial O-ring cross-section"
+    },
+    "probe_oring_cs": {
+      "value": 2.0,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Temperature probe O-ring cross-section"
+    },
+    "ui_flat_y": {
+      "value": 42.5,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Distance of the flattened UI face from the axis"
+    },
+    "ui_wall": {
+      "value": 3.5,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Wall thickness behind the UI flat"
+    },
+    "oled_pcb_l": {
+      "value": 38.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "OLED PCB length - PLACEHOLDER, measure the real module"
+    },
+    "oled_pcb_h": {
+      "value": 12.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "OLED PCB height - PLACEHOLDER"
+    },
+    "oled_pcb_t": {
+      "value": 1.2,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "OLED PCB thickness - PLACEHOLDER"
+    },
+    "oled_glass_l": {
+      "value": 30.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "OLED glass length - PLACEHOLDER"
+    },
+    "oled_glass_h": {
+      "value": 11.5,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "OLED glass height - PLACEHOLDER"
+    },
+    "oled_glass_t": {
+      "value": 1.4,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "OLED glass thickness - PLACEHOLDER"
+    },
+    "oled_active_l": {
+      "value": 22.4,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "OLED active area length (panel datasheet 22.384)"
+    },
+    "oled_active_h": {
+      "value": 5.6,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "OLED active area height (panel datasheet 5.584)"
+    },
+    "oled_pcb_offset_x": {
+      "value": 3.5,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "PCB centre offset so the active area is centred"
+    },
+    "oled_center_z": {
+      "value": 20.5,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Height of the display centre above the table"
+    },
+    "lens_l": {
+      "value": 31.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Display window (lens) length"
+    },
+    "lens_h": {
+      "value": 10.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Display window (lens) height"
+    },
+    "lens_t": {
+      "value": 1.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Display window thickness"
+    },
+    "lens_gasket_t": {
+      "value": 0.25,
+      "unit": "mm",
+      "group": "seals",
+      "comment": "Display adhesive gasket thickness"
+    },
+    "lens_opening_l": {
+      "value": 25.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Through opening length behind the lens"
+    },
+    "lens_opening_h": {
+      "value": 7.6,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Through opening height behind the lens"
+    },
+    "button_w": {
+      "value": 9.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Button cap width"
+    },
+    "button_h": {
+      "value": 5.2,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Button cap height"
+    },
+    "button_pitch": {
+      "value": 12.5,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Button centre-to-centre spacing"
+    },
+    "button_center_z": {
+      "value": 10.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Height of the button row centre above the table"
+    },
+    "button_travel": {
+      "value": 0.45,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Travel stop (0.25 mm switch travel + 0.2 mm over-travel)"
+    },
+    "button_proud": {
+      "value": 0.6,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Cap height above the flat face"
+    },
+    "membrane_t": {
+      "value": 0.6,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Silicone button membrane thickness"
+    },
+    "switch_size": {
+      "value": 6.0,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Tactile switch body size (6 x 6)"
+    },
+    "switch_body_h": {
+      "value": 3.5,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Tactile switch body height"
+    },
+    "switch_plunger_h": {
+      "value": 0.8,
+      "unit": "mm",
+      "group": "ui",
+      "comment": "Tactile switch plunger height above the body"
+    },
+    "esp_l": {
+      "value": 23.5,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "ESP32-S3 Super Mini length - vendor value, measure"
+    },
+    "esp_w": {
+      "value": 18.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "ESP32-S3 Super Mini width - vendor value, measure"
+    },
+    "esp_t": {
+      "value": 1.6,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "ESP32-S3 Super Mini PCB thickness - PLACEHOLDER"
+    },
+    "esp_pcb_z": {
+      "value": 9.4,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Underside height of the controller PCB"
+    },
+    "usb_shell_w": {
+      "value": 8.94,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "USB-C receptacle shell width"
+    },
+    "usb_shell_h": {
+      "value": 3.26,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "USB-C receptacle shell height"
+    },
+    "usb_shell_l": {
+      "value": 7.35,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "USB-C receptacle shell length"
+    },
+    "usb_overhang": {
+      "value": 1.2,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Receptacle overhang beyond the PCB edge - PLACEHOLDER"
+    },
+    "usb_face_r": {
+      "value": 43.8,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Radius of the receptacle front face"
+    },
+    "usb_opening_w": {
+      "value": 13.4,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Wall opening width (12.35 mm max overmold + clearance)"
+    },
+    "usb_opening_h": {
+      "value": 7.4,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Wall opening height (6.5 mm max overmold + clearance)"
+    },
+    "batt_t": {
+      "value": 10.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "LiPo thickness - 103450 reference, use the cell drawing"
+    },
+    "batt_w": {
+      "value": 34.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "LiPo width - 103450 reference"
+    },
+    "batt_l": {
+      "value": 52.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "LiPo length incl. protection PCB - 103450 reference"
+    },
+    "batt_center_x": {
+      "value": -10.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Battery centre X"
+    },
+    "batt_clearance": {
+      "value": 0.6,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Tray clearance per side around the cell"
+    },
+    "batt_swell": {
+      "value": 1.2,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Free height above the cell for swelling"
+    },
+    "buzzer_d": {
+      "value": 12.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Buzzer diameter - PLACEHOLDER"
+    },
+    "buzzer_h": {
+      "value": 8.5,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Buzzer height - PLACEHOLDER"
+    },
+    "buzzer_angle": {
+      "value": 168.0,
+      "unit": "deg",
+      "group": "electronics",
+      "comment": "Buzzer azimuth (0 = +X, 90 = rear)"
+    },
+    "buzzer_z": {
+      "value": 18.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Buzzer axis height"
+    },
+    "motor_d": {
+      "value": 10.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Coin vibration motor diameter - PLACEHOLDER"
+    },
+    "motor_t": {
+      "value": 2.7,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Coin vibration motor thickness - PLACEHOLDER"
+    },
+    "motor_angle": {
+      "value": 196.0,
+      "unit": "deg",
+      "group": "electronics",
+      "comment": "Motor azimuth"
+    },
+    "motor_z": {
+      "value": 13.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Motor axis height"
+    },
+    "driver_l": {
+      "value": 30.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Driver / future custom PCB length"
+    },
+    "driver_w": {
+      "value": 24.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Driver / future custom PCB width"
+    },
+    "driver_h": {
+      "value": 7.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Driver component height envelope"
+    },
+    "probe_d": {
+      "value": 6.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "DS18B20 probe diameter (typical 6 mm, measure)"
+    },
+    "probe_l": {
+      "value": 30.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "DS18B20 probe length (typical 30 mm, measure)"
+    },
+    "probe_wet": {
+      "value": 10.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Probe length exposed to water"
+    },
+    "probe_r": {
+      "value": 27.0,
+      "unit": "mm",
+      "group": "electronics",
+      "comment": "Probe radial position"
+    },
+    "probe_angle": {
+      "value": 135.0,
+      "unit": "deg",
+      "group": "electronics",
+      "comment": "Probe azimuth"
+    },
+    "carrier_plate": {
+      "value": 2.0,
+      "unit": "mm",
+      "group": "carrier",
+      "comment": "Carrier bottom plate thickness"
+    },
+    "carrier_recess": {
+      "value": 0.5,
+      "unit": "mm",
+      "group": "carrier",
+      "comment": "Plate recess above the standing ring"
+    },
+    "carrier_rim_height": {
+      "value": 6.0,
+      "unit": "mm",
+      "group": "carrier",
+      "comment": "Top of the carrier sealing rim"
+    },
+    "carrier_fit": {
+      "value": 0.25,
+      "unit": "mm",
+      "group": "carrier",
+      "comment": "Radial clearance carrier-to-enclosure bore"
+    },
+    "screw_circle_r": {
+      "value": 41.2,
+      "unit": "mm",
+      "group": "carrier",
+      "comment": "Carrier retaining screw circle radius (4 x M2.5)"
+    },
+    "fit_clearance": {
+      "value": 0.3,
+      "unit": "mm",
+      "group": "manufacturing",
+      "comment": "General FDM sliding-fit clearance"
+    },
+    "bond_gap": {
+      "value": 0.15,
+      "unit": "mm",
+      "group": "manufacturing",
+      "comment": "Adhesive gap in bonded lap joints"
+    }
+  }
+}

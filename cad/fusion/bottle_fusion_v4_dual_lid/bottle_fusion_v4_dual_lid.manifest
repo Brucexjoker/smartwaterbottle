@@ -1,0 +1,13 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "script",
+  "id": "3b7d9c20-5e44-4f6a-b1c8-9f02d6a7e511",
+  "author": "smartwaterbottle",
+  "description": {
+    "": "Smart water bottle V4 dual-lid revision: removable main lid with hinged flip-top spout and lanyard eyelet (parametric, mm)"
+  },
+  "version": "4.1",
+  "runOnStartup": false,
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}

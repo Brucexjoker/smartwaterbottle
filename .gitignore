@@ -8,3 +8,5 @@ __pycache__/
 cad/fusion/bottle_fusion_v4/logs/phase_status.json
 cad/fusion/bottle_fusion_v4/quiet.flag
 __pycache__/
+cad/fusion/bottle_fusion_v4*/logs/phase_status.json
+cad/fusion/bottle_fusion_v4*/quiet.flag
