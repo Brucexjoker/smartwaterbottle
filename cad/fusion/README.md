@@ -18,3 +18,11 @@ Total height to the cap plate is 250 mm; the spout and lid add about 7 mm above 
 ## Sensor recess switch
 `TOF_FACE = "inside"` cuts the recess from the cap underside (skin on top, the sensor would look up).
 `TOF_FACE = "top"` cuts a pocket from the outside, skin faces the water (sensor looks down). Decision still open.
+
+---
+
+# Fusion 360 model: smart water bottle v4
+
+`bottle_fusion_v4/` is the V4 mechanical design: stationary tilted ToF sensor in a fixed upper collar, passive lid,
+sealed chamber with a dry wiring channel, removable electronics base on a rotating collar. It was run and checked
+in Fusion (unlike v3). Start with `bottle_fusion_v4/README.md`. v3 above is kept unchanged for reference.
